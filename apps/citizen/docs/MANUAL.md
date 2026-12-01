@@ -109,6 +109,7 @@ inside the file, which is 512 pixels on its long side: plenty for the picture, t
 
 It cannot see the layers inside an Affinity file, so curve layers do not come across this way. For curves, name
 the layers `curve 1` to `curve 4` as above, choose **File > Export** in Affinity, pick **PSD**, and send the PSD.
+The preset called **PSD (preserve accuracy)** keeps the layer names, and the curves come across exactly.
 
 ## Sending a video file
 
@@ -334,7 +335,7 @@ CITIZEN was installed on an FM-1 on 1 December 2026 and tested from the Mac it w
 
 | Tried on the FM-1 | What happened |
 |---|---|
-| Sending a Photoshop file, and artwork from an Affinity file | Arrived whole in 1.1 seconds |
+| Sending a Photoshop file, a PSD exported from Affinity, and artwork from an Affinity file | Arrived whole in 1.1 seconds |
 | Notes over MIDI, with the FM-1's sound recorded over USB | In tune (C4 at 260.0 Hz), no clipping |
 | The modulation wheel | Moves the scan; the tone changes with it |
 | Live from a video file | 25 frames a second, every one answered |
@@ -343,8 +344,9 @@ CITIZEN was installed on an FM-1 on 1 December 2026 and tested from the Mac it w
 
 Not yet tried:
 
-- A file saved by Photoshop itself, or a PSD exported from Affinity. The layered test file was written by a
-  program. Brush-drawn curve layers are tested; pen paths are read by code that has not seen a real path.
+- A file saved by Photoshop itself. The layered test file was written by a program, then opened in Affinity 3.2
+  and exported as a PSD: that export reads back with both curves and every wave identical. Brush-drawn curve
+  layers are tested this way; pen paths are read by code that has not seen a real path.
 - ALONE with a real machine. It needs one that is a standard USB MIDI device.
 - Live from a real Syphon program. It has been run against a test program that shares a picture over Syphon, not
   against VDMX or ProjectMilkSyphon. Whether their pictures arrive the right way up is not known (`--flip`), and

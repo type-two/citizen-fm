@@ -159,7 +159,8 @@ artwork arriving. It takes about a second.</p>
 <p>An Affinity file (<code>.af</code>, <code>.afphoto</code>, <code>.afdesign</code>) can be sent as it is. CITIZEN reads the preview Affinity keeps
 inside the file, which is 512 pixels on its long side: plenty for the picture, the colours and the scale.</p>
 <p>It cannot see the layers inside an Affinity file, so curve layers do not come across this way. For curves, name
-the layers <code>curve 1</code> to <code>curve 4</code> as above, choose <strong>File &gt; Export</strong> in Affinity, pick <strong>PSD</strong>, and send the PSD.</p>
+the layers <code>curve 1</code> to <code>curve 4</code> as above, choose <strong>File &gt; Export</strong> in Affinity, pick <strong>PSD</strong>, and send the PSD.
+The preset called <strong>PSD (preserve accuracy)</strong> keeps the layer names, and the curves come across exactly.</p>
 <h2>Sending a video file</h2>
 <pre><code>citizen send clip.mp4
 </code></pre>
@@ -469,7 +470,7 @@ the Mac:</p>
 </thead>
 <tbody>
 <tr>
-<td>Sending a Photoshop file, and artwork from an Affinity file</td>
+<td>Sending a Photoshop file, a PSD exported from Affinity, and artwork from an Affinity file</td>
 <td>Arrived whole in 1.1 seconds</td>
 </tr>
 <tr>
@@ -496,8 +497,9 @@ the Mac:</p>
 </table>
 <p>Not yet tried:</p>
 <ul>
-<li>A file saved by Photoshop itself, or a PSD exported from Affinity. The layered test file was written by a
-  program. Brush-drawn curve layers are tested; pen paths are read by code that has not seen a real path.</li>
+<li>A file saved by Photoshop itself. The layered test file was written by a program, then opened in Affinity 3.2
+  and exported as a PSD: that export reads back with both curves and every wave identical. Brush-drawn curve
+  layers are tested this way; pen paths are read by code that has not seen a real path.</li>
 <li>ALONE with a real machine. It needs one that is a standard USB MIDI device.</li>
 <li>Live from a real Syphon program. It has been run against a test program that shares a picture over Syphon, not
   against VDMX or ProjectMilkSyphon. Whether their pictures arrive the right way up is not known (<code>--flip</code>), and

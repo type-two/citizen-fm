@@ -71,7 +71,10 @@ arrives whole in 1.1 s; notes play in tune with no clipping (its USB audio recor
 video runs at 25 frames a second, every frame answered, with no clicks on a held note; controllers go out after a
 MIDI Start. In fm1-emu an eight-note chord used 15 % of the processor.
 
-Not tried: a file saved by Photoshop itself or exported from Affinity (pen-path curves especially), ALONE with a
+A PSD exported from Affinity 3.2 (PSD, preserve accuracy) reads back with its curve layers and waves identical
+to the file it was made from.
+
+Not tried: a file saved by Photoshop itself (pen-path curves especially), ALONE with a
 real machine, live from a real Syphon program, SAVE and a power cycle on the real unit.
 
 ## Build it
@@ -91,4 +94,4 @@ The guide with pictures is `apps/citizen/docs/guide.html`.
 
 Made by Monster Robot Soft. Apache-2.0 (`LICENSE`): use it, change it, share it, and keep `NOTICE` with it, which
 says who made it first. It is built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal and
-felucca-bsp by Leo Kuroshita (`base/`, MPL-2.0). This repository is made from FM-3000 (`167101d`), where the work is done.
+felucca-bsp by Leo Kuroshita (`base/`, MPL-2.0). This repository is made from FM-3000 (`d555f9a`), where the work is done.

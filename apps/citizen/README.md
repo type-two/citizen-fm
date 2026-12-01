@@ -67,5 +67,8 @@ arrives whole in 1.1 s; notes play in tune with no clipping (its USB audio recor
 video runs at 25 frames a second, every frame answered, with no clicks on a held note; controllers go out after a
 MIDI Start. In fm1-emu an eight-note chord used 15 % of the processor.
 
-Not tried: a file saved by Photoshop itself or exported from Affinity (pen-path curves especially), ALONE with a
+A PSD exported from Affinity 3.2 (PSD, preserve accuracy) reads back with its curve layers and waves identical
+to the file it was made from.
+
+Not tried: a file saved by Photoshop itself (pen-path curves especially), ALONE with a
 real machine, live from a real Syphon program, SAVE and a power cycle on the real unit.
