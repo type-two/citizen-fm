@@ -67,7 +67,8 @@ tools/fake_fm1.py 20                             # a stand-in FM-1 on a virtual 
 On an FM-1 since 2026-12-01 (installed over PARROT with `base/tools/fm1_install.py`). From the Mac: artwork
 arrives whole in 1.1 s; notes play in tune with no clipping (its USB audio recorded); the mod wheel scans; live
 video runs at 25 frames a second, every frame answered, with no clicks on a held note; controllers go out after a
-MIDI Start. In fm1-emu an eight-note chord used 15 % of the processor.
+MIDI Start; with 0.2, live from the screen with the pen as playhead and the pen alone both run, every frame
+answered. In fm1-emu an eight-note chord used 15 % of the processor.
 
 A PSD exported from Affinity 3.2 (PSD, preserve accuracy) reads back with its curve layers and waves identical
 to the file it was made from.

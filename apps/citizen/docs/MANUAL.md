@@ -386,7 +386,7 @@ No computer. One USB cable goes from the FM-1 straight to the other machine, and
 
 ## What has been tried, and what has not
 
-CITIZEN was installed on an FM-1 on 1 December 2026 and tested from the Mac it was plugged into:
+CITIZEN was installed on an FM-1 on 1 December 2026 (0.1, then 0.2) and tested from the Mac it was plugged into:
 
 | Tried on the FM-1 | What happened |
 |---|---|
@@ -396,6 +396,8 @@ CITIZEN was installed on an FM-1 on 1 December 2026 and tested from the Mac it w
 | Live from a video file | 25 frames a second, every one answered |
 | A held note through a live run | The tone follows the video, returns to the artwork's after, no clicks |
 | Curves out as controllers | Sent on controller 74 after a MIDI Start |
+| Live from the screen, with the pen as the playhead (0.2) | About 19 waves a second from an Affinity window, every one answered |
+| The pen alone (0.2) | Every set of values answered, following the pointer |
 
 Not yet tried:
 
@@ -408,5 +410,3 @@ Not yet tried:
   the steps for the loop above have not been tried.
 - SAVE, and switching off and on again, on the real FM-1.
 - Pressure from a real drawing tablet. The pen's place, its button and its speed were tried with a mouse.
-- The pen alone on a real FM-1: it needs 0.2, which has only run in the simulator and the emulator. Live from the
-  screen was tried on the real FM-1 (14 waves a second from an Affinity window, every one answered).
