@@ -39,13 +39,15 @@ typedef struct {
 _Static_assert(sizeof(cz_art_t) == CZ_ART_BYTES, "the artwork's layout is tools/citizen.py's too");
 extern cz_art_t cz_art;
 
-enum { CZ_TO_OFF, CZ_TO_SCAN, CZ_TO_CUTOFF, CZ_TO_PITCH, CZ_TO_LEVEL, CZ_NTO };
+enum { CZ_TO_OFF, CZ_TO_SCAN, CZ_TO_CUTOFF, CZ_TO_PITCH, CZ_TO_LEVEL, CZ_TO_NOTES, CZ_NTO };
+/* what a curve is sent out as: a controller, a 14-bit parameter number (NRPN), pitch bend, channel pressure, or notes */
+enum { CZ_OUT_OFF, CZ_OUT_CC, CZ_OUT_NRPN, CZ_OUT_BEND, CZ_OUT_PRESS, CZ_OUT_NOTES, CZ_NOUT };
 enum { CZ_KEYS_SELF, CZ_KEYS_OUT, CZ_KEYS_BOTH, CZ_NKEYS };
 enum { CZ_LINK_MAC, CZ_LINK_ALONE };
 #define CZ_NLEN 6u                       /* a curve's length: 1, 2, 4, 8, 16 or 32 beats */
 
 /* everything that is kept (the store's settings object holds this whole) */
-#define CZ_MAGIC 0x435A5331u             /* "CZS1" */
+#define CZ_MAGIC 0x435A5332u             /* "CZS2" */
 typedef struct {
     uint32_t magic;
     int8_t octave;                       /* -2 .. +2 */
@@ -56,7 +58,11 @@ typedef struct {
     uint8_t plain;                       /* 0: ATTITUDE, the knobs under their other names (app.c); 1: plain names */
     uint8_t rsv;
     struct {
-        uint8_t to, cc, depth, len;      /* to: CZ_TO_*; cc 0: none; depth 0 .. 100; len: index of 1 .. 32 beats */
+        uint8_t to, out;                 /* to: CZ_TO_* (inside); out: CZ_OUT_* */
+        uint8_t msb, lsb;                /* out CC: msb is its number; NRPN: the parameter's two halves */
+        uint16_t max;                    /* NRPN: the parameter's highest value (above 127: sent in 14 bits) */
+        uint8_t depth, len;              /* depth 0 .. 100; len: index of 1 .. 32 beats */
+        char label[14];                  /* the parameter's name on the other machine, from a device list; "" none */
     } cv[CZ_NCURVE];
 } cz_set_t;
 extern cz_set_t cz_set;
@@ -84,7 +90,10 @@ void cz_mod(uint32_t v);                           /* the keys' pressure, 0 .. 1
 void cz_run(int on);                               /* the curves go, or stop where they are */
 void cz_builtin(void);                             /* the firmware's own artwork into cz_art */
 int cz_art_ok(const cz_art_t *a);                  /* what came from outside can be played and drawn */
-uint32_t cz_beats(uint32_t len);                   /* a curve's length in beats */
+uint32_t cz_beats(uint32_t len);
+/* NOTES: the note a curve's height stands for. depth 100 is three octaves up from the C below middle C (moved by the
+ * octave), and the note is the nearest of the artwork's scale at or below that height */
+int32_t cz_curve_note(float height, uint32_t depth);                   /* a curve's length in beats */
 /* LIVE: a wave at a time from a moving picture (tools/citizen.py live). Each new wave is reached from the last one
  * over the time between them, so 15 a second sounds like one thing moving. With it come the four curves' heights,
  * which take the place of the drawn curves while it lasts. cz_live_stop goes back to the artwork the same way. */

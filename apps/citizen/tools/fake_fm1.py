@@ -39,6 +39,7 @@ scan = int(sys.argv[sys.argv.index("--scan") + 1]) if "--scan" in sys.argv else 
 name = "FM-3000 Citizen (stand-in)"
 stage, on, nxt, arts, waves, lines, bad, t_first, t_last = bytearray(), False, 0, [], 0, 0, 0, None, None
 pens, last_pen = 0, []
+devname, devn, devtotal = None, 0, 0
 with mido.open_input(name, virtual=True) as pin, mido.open_output(name, virtual=True) as pout:
     def answer(cmd, status, v=0):
         pout.send(mido.Message("sysex", data=[*SX, 0x7F, cmd, status, v >> 7 & 0x7F, v & 0x7F]))
@@ -82,6 +83,15 @@ with mido.open_input(name, virtual=True) as pin, mido.open_output(name, virtual=
                 answer(5, 0, scan)
             elif cmd == 6:
                 lines += len(unpack7(body)) == 240
+            elif cmd == 8:
+                raw = unpack7(body[2:])
+                ok = len(raw) >= 24 and (len(raw) - 24) % 18 == 0
+                if ok:
+                    if body[0] == 0:
+                        devname, devn = raw[:24].split(b"\0")[0].decode(), 0
+                    devn += (len(raw) - 24) // 18
+                    devtotal = body[1]
+                answer(8, 0 if ok else 1, body[0])
             elif cmd == 7:
                 pens += 1
                 last_pen = body[:4]
@@ -92,3 +102,5 @@ for n, ok in arts:
 rate = (waves - 1) / (t_last - t_first) if waves > 1 else 0
 print(f"live: {waves} waves ({rate:.1f} a second), {lines} picture lines, {bad} of the wrong size")
 print(f"pen: {pens} sets of heights, the last {list(last_pen)}")
+if devname is not None:
+    print(f"device list {devname!r}: {devn} controls of {devtotal}")

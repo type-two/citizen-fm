@@ -195,6 +195,22 @@ wait 300
 shot pen.png
 spin SELECT -2
 wait 2000
+# a device list: a curve's OUT by the other machine's own name for it
+frames apps/citizen/tests/art/device.frames
+wait 60
+shot device-arrived.png
+wait 1500
+spin SELECT 3
+spin K2 -300
+spin K2 6
+wait 60
+shot device-out.png
+wait 1500
+shot device-page.png
+spin K2 -300
+spin K2 106
+spin SELECT -3
+wait 1500
 # ATTITUDE: the same screens under the other names
 tap SEQ
 wait 1500

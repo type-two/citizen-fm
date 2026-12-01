@@ -11,7 +11,8 @@
  *   SEQ attitude: the knobs under their other names (OPINION, DISDAIN, GATEKEEP ...) or their plain ones
  *   SELECT page   ALGO tempo   PRESET scan   K1 .. K4 the page's four:
  *     SOUND    detune, cutoff, resonance, level       PLAY  attack, release, MIDI channel, keys to
- *     CURVE n  to (inside), controller (out), depth, length */
+ *     CURVE n  to (inside), out (a controller, a named parameter of the device list, bend, pressure, notes), depth,
+ *              length */
 #include "fastmath.h"
 #include "citizen.h"
 
@@ -23,7 +24,7 @@ void app_panic(void) { cz_panic(); }
 
 #define NPAGE (2u + CZ_NCURVE)
 static const char *const PAGE_NAME[NPAGE] = {"SOUND", "PLAY", "CURVE 1", "CURVE 2", "CURVE 3", "CURVE 4"};
-static const char *const TO_NAME[CZ_NTO] = {"OFF", "SCAN", "CUTOFF", "PITCH", "LEVEL"};
+static const char *const TO_NAME[CZ_NTO] = {"OFF", "SCAN", "CUTOFF", "PITCH", "LEVEL", "NOTES"};
 static const char *const KEYS_NAME[CZ_NKEYS] = {"SELF", "OUT", "BOTH"};
 static const char *const LEN_NAME[CZ_NLEN] = {"1 BEAT", "2 BEATS", "1 BAR", "2 BARS", "4 BARS", "8 BARS"};
 static const char *const LINK_NAME[2] = {"MAC", "ALONE"};
@@ -31,8 +32,8 @@ static const char *const PAR_NAME[2][4] = {{"DETUNE", "CUTOFF", "RESONANCE", "LE
                                            {"ATTACK", "RELEASE", "CHANNEL", "KEYS TO"}};
 static const char *const PAR_SHORT[3][4] = {{"DETUNE", "CUTOFF", "RESO", "LEVEL"},
                                             {"ATTACK", "RELEASE", "CHANNEL", "KEYS TO"},
-                                            {"TO", "CC OUT", "DEPTH", "LENGTH"}};
-static const char *const CV_NAME[4] = {"TO", "CC OUT", "DEPTH", "LENGTH"};
+                                            {"TO", "OUT", "DEPTH", "LENGTH"}};
+static const char *const CV_NAME[4] = {"TO", "OUT", "DEPTH", "LENGTH"};
 
 /* ATTITUDE: what some things are called while it is on (the default). Nothing but the words changes. The second
  * word is the short one, for a cell 60 pixels wide */
@@ -80,7 +81,8 @@ static void settings_defaults(void)
     cz_set.cv[0].to = CZ_TO_SCAN;            /* the first line drawn moves the scan: the picture plays itself */
     cz_set.cv[0].depth = 60;
     cz_set.cv[0].len = 4;
-    cz_set.cv[1].cc = 74;                    /* the second goes out, to a filter on most machines */
+    cz_set.cv[1].out = CZ_OUT_CC;            /* the second goes out, to a filter on most machines */
+    cz_set.cv[1].msb = 74;
     cz_set.cv[1].depth = 100;
     cz_set.cv[1].len = 2;
     cz_set.cv[2].depth = cz_set.cv[3].depth = 100;
@@ -97,8 +99,9 @@ static int settings_ok(void)
         cz_set.release > 100u)
         return 0;
     for (k = 0; k < CZ_NCURVE; k++)
-        if (cz_set.cv[k].to >= CZ_NTO || cz_set.cv[k].cc > 127u || cz_set.cv[k].depth > 100u ||
-            cz_set.cv[k].len >= CZ_NLEN)
+        if (cz_set.cv[k].to >= CZ_NTO || cz_set.cv[k].out >= CZ_NOUT || cz_set.cv[k].msb > 127u ||
+            cz_set.cv[k].lsb > 127u || cz_set.cv[k].max > 16383u || cz_set.cv[k].depth > 100u ||
+            cz_set.cv[k].len >= CZ_NLEN || cz_set.cv[k].label[sizeof cz_set.cv[k].label - 1u])
             return 0;
     return 1;
 }
@@ -121,6 +124,46 @@ static struct {
     uint32_t i, n;                       /* the sector in hand, of how many */
 } ck;
 
+/* The device list: the parameters of one machine by name, from the Mac (tools/citizen.py device; PROTOCOL.md 08).
+ * A curve's OUT steps through them. A curve keeps its own copy of the one it chose, so a new list changes no curve.
+ * Kept by SAVE in the sector after the artwork's. */
+#define DEV_MAX 96u
+#define DEV_PART 28u                     /* entries a frame carries */
+#define DEV_MAGIC 0x31564544u            /* "DEV1" */
+#define KEEP_DEV (KEEP_DATA + 18u * SECTOR)
+typedef struct {
+    uint8_t kind, msb, lsb, max_hi, max_lo;   /* kind: CZ_OUT_CC or CZ_OUT_NRPN; max in 14 bits */
+    char name[13];
+} dev_ent_t;
+typedef struct {
+    uint32_t magic;
+    char name[24];
+    uint8_t n, rsv[3];
+    dev_ent_t e[DEV_MAX];
+    uint32_t sum;                        /* of everything before it */
+} devlist_t;
+static devlist_t dev;
+
+static int dev_ok(const devlist_t *d)
+{
+    uint32_t i;
+    if (d->magic != DEV_MAGIC || d->n > DEV_MAX || d->name[sizeof d->name - 1u] ||
+        d->sum != cz_sum((const uint8_t *)d, sizeof *d - 4u))
+        return 0;
+    for (i = 0; i < d->n; i++)
+        if ((d->e[i].kind != CZ_OUT_CC && d->e[i].kind != CZ_OUT_NRPN) || d->e[i].msb > 127u || d->e[i].lsb > 127u ||
+            d->e[i].max_hi > 127u || d->e[i].max_lo > 127u || d->e[i].name[sizeof d->e[i].name - 1u])
+            return 0;
+    return 1;
+}
+
+static void dev_none(void)
+{
+    memset(&dev, 0, sizeof dev);
+    dev.magic = DEV_MAGIC;
+    dev.sum = cz_sum((const uint8_t *)&dev, sizeof dev - 4u);
+}
+
 static void kept_load(void)
 {
     const keep_t *k = (const keep_t *)(const void *)plat_data(KEEP_HEAD);
@@ -128,6 +171,10 @@ static void kept_load(void)
     if (plat_store_load(OBJ_SETTINGS, &cz_set, sizeof cz_set) != (int)sizeof cz_set || !settings_ok())
         settings_defaults();
     cz_set.hold = 0;                         /* (nothing is held down at power on) */
+    if (plat_data(KEEP_DEV) && dev_ok((const devlist_t *)(const void *)plat_data(KEEP_DEV)))
+        memcpy(&dev, plat_data(KEEP_DEV), sizeof dev);
+    else
+        dev_none();
     art_builtin = 1;
     if (k && d && k->magic == KEEP_MAGIC && !k->builtin && k->hsum == cz_sum((const uint8_t *)k, sizeof *k - 4u) &&
         k->sum == cz_sum(d, CZ_ART_BYTES) && cz_art_ok((const cz_art_t *)(const void *)d)) {
@@ -156,7 +203,8 @@ static struct {
     uint8_t d_head, d_pic, d_strip, d_par, d_foot;   /* what needs drawing again */
     uint8_t knote[NKEYS];                /* the note each held key plays (the scale lock may have moved it) */
     uint8_t mod, link_now, boot_link;    /* link_now: what the USB port is at this moment */
-    uint8_t cc_last[CZ_NCURVE];          /* the value last sent for each curve (255: none yet) */
+    uint16_t out_last[CZ_NCURVE];        /* the value last sent for each curve (0xFFFF: none yet) */
+    uint8_t onote[CZ_NCURVE];            /* the note each curve holds on the other machine (0: none) */
     uint16_t pal_amb, pal_hi;            /* the screen's own colours, for when the artwork has none */
     uint32_t anim_t, cc_out;             /* cc_out: controllers sent since boot */
     uint32_t cpu_t, cpu_was;
@@ -224,6 +272,85 @@ static void theme(void)
     pal[3] = cz_art.ncol > 1u ? cz_art.pal[1] : cz_art.ncol ? cz_art.pal[0] : ui.pal_amb;
 }
 
+/* what a curve goes out as, in the few letters a cell holds: "CC 74", "N1.101", "BEND" */
+static void out_code(uint32_t k, char *t)
+{
+    char n[8];
+    t[0] = 0;
+    switch (cz_set.cv[k].out) {
+    case CZ_OUT_CC:
+        text_cat(t, "CC ");
+        int_text(cz_set.cv[k].msb, n);
+        text_cat(t, n);
+        break;
+    case CZ_OUT_NRPN:
+        text_cat(t, "N");
+        int_text(cz_set.cv[k].msb, n);
+        text_cat(t, n);
+        text_cat(t, ".");
+        int_text(cz_set.cv[k].lsb, n);
+        text_cat(t, n);
+        break;
+    case CZ_OUT_BEND:
+        text_cat(t, "BEND");
+        break;
+    case CZ_OUT_PRESS:
+        text_cat(t, "PRESS");
+        break;
+    case CZ_OUT_NOTES:
+        text_cat(t, "NOTES");
+        break;
+    default:
+        text_cat(t, "OFF");
+        break;
+    }
+}
+
+/* OUT steps through one list: OFF, the device list's parameters, controllers 1 .. 127, bend, pressure, notes */
+static uint32_t out_sel(uint32_t k)          /* where in that list a curve's OUT is */
+{
+    uint32_t i;
+    switch (cz_set.cv[k].out) {
+    case CZ_OUT_CC:
+    case CZ_OUT_NRPN:
+        for (i = 0; i < dev.n; i++)
+            if (cz_set.cv[k].label[0] && dev.e[i].kind == cz_set.cv[k].out && dev.e[i].msb == cz_set.cv[k].msb &&
+                (dev.e[i].kind == CZ_OUT_CC || dev.e[i].lsb == cz_set.cv[k].lsb))
+                return 1u + i;
+        return cz_set.cv[k].out == CZ_OUT_CC && cz_set.cv[k].msb ? dev.n + cz_set.cv[k].msb : 0u;
+    case CZ_OUT_BEND:
+        return dev.n + 128u;
+    case CZ_OUT_PRESS:
+        return dev.n + 129u;
+    case CZ_OUT_NOTES:
+        return dev.n + 130u;
+    default:
+        return 0;
+    }
+}
+
+static void out_pick(uint32_t k, uint32_t sel)
+{
+    memset(cz_set.cv[k].label, 0, sizeof cz_set.cv[k].label);
+    cz_set.cv[k].msb = cz_set.cv[k].lsb = 0;
+    cz_set.cv[k].max = 0;
+    if (!sel) {
+        cz_set.cv[k].out = CZ_OUT_OFF;
+    } else if (sel <= dev.n) {
+        const dev_ent_t *e = &dev.e[sel - 1u];
+        cz_set.cv[k].out = e->kind;
+        cz_set.cv[k].msb = e->msb;
+        cz_set.cv[k].lsb = e->lsb;
+        cz_set.cv[k].max = (uint16_t)((uint32_t)e->max_hi << 7 | e->max_lo);
+        memcpy(cz_set.cv[k].label, e->name, sizeof e->name);
+    } else if (sel <= dev.n + 127u) {
+        cz_set.cv[k].out = CZ_OUT_CC;
+        cz_set.cv[k].msb = (uint8_t)(sel - dev.n);
+    } else {
+        cz_set.cv[k].out = (uint8_t)(sel == dev.n + 128u ? CZ_OUT_BEND : sel == dev.n + 129u ? CZ_OUT_PRESS : CZ_OUT_NOTES);
+    }
+}
+
 static void par_text(uint32_t page, uint32_t i, char *t)
 {
     t[0] = 0;
@@ -242,10 +369,8 @@ static void par_text(uint32_t page, uint32_t i, char *t)
         uint32_t k = page - 2u;
         if (i == 0u)
             text_cat(t, nm(TO_NAME[cz_set.cv[k].to]));
-        else if (i == 1u && !cz_set.cv[k].cc)
-            text_cat(t, "OFF");
         else if (i == 1u)
-            int_text(cz_set.cv[k].cc, t);
+            out_code(k, t);
         else if (i == 2u)
             int_text(cz_set.cv[k].depth, t);
         else
@@ -283,16 +408,19 @@ static void par_turn(uint32_t page, uint32_t i, int32_t e)
         if (i == 0u)
             cz_set.cv[k].to = (uint8_t)clamp((int32_t)cz_set.cv[k].to + e, 0, (int32_t)CZ_NTO - 1);
         else if (i == 1u)
-            cz_set.cv[k].cc = (uint8_t)clamp((int32_t)cz_set.cv[k].cc + e, 0, 127);
+            out_pick(k, (uint32_t)clamp((int32_t)out_sel(k) + e, 0, (int32_t)dev.n + 130));
         else if (i == 2u)
             cz_set.cv[k].depth = (uint8_t)clamp((int32_t)cz_set.cv[k].depth + e * 2, 0, 100);
         else
             cz_set.cv[k].len = (uint8_t)clamp((int32_t)cz_set.cv[k].len + e, 0, (int32_t)CZ_NLEN - 1);
-        ui.cc_last[k] = 255;
+        ui.out_last[k] = 0xFFFFu;
     }
     changed();
     par_text(page, i, t);
-    app_say(nm(page < 2u ? PAR_NAME[page][i] : CV_NAME[i]), t);
+    if (page >= 2u && i == 1u && cz_set.cv[page - 2u].label[0])   /* a named parameter: its name, not its number */
+        app_say("OUT", cz_set.cv[page - 2u].label);
+    else
+        app_say(nm(page < 2u ? PAR_NAME[page][i] : CV_NAME[i]), t);
 }
 
 /* a screen reader that has just started listening (or asks) hears the whole screen */
@@ -330,6 +458,7 @@ static void speak(void)
  *   04                   who is there
  *   05 packed            LIVE: a wave (256 samples) and four heights; answered with the scan, 0 .. 1000
  *   06 packed            LIVE: a line for the picture, 120 pixels; not answered
+ *   08 part total packed  the device list: its name and up to 28 parameters a frame (part 0 first); answered
  *   07 h1 h2 h3 h4       PEN: four heights, 0 .. 127, in place of the curves' own; answered with the scan
  * Every frame is answered: 7D 43 5A 7F cmd status value(2): status 0 done; value the next piece wanted. */
 #define SX_PIECE 448u
@@ -471,6 +600,45 @@ int app_sysex(const uint8_t *p, uint32_t n)
         lv.pens++;
         sx_answer(7, SX_OK, (uint32_t)(cz_st.scan * 1000.0f + 0.5f));
         break;
+    case 0x08: {                             /* the device list, 28 parameters a frame */
+        static uint8_t b[24u + DEV_PART * sizeof(dev_ent_t)];
+        uint32_t part = n >= 6u ? p[4] : 255u, total = n >= 6u ? p[5] : 255u, got, cnt;
+        if (ck.on) {
+            sx_answer(8, SX_BUSY, 0);
+            break;
+        }
+        got = part < 4u && total <= DEV_MAX ? sx_unpack(p + 6, n - 6u, b, sizeof b) : 0u;
+        cnt = got >= 24u ? (got - 24u) / sizeof(dev_ent_t) : 0u;
+        if (got < 24u || (got - 24u) % sizeof(dev_ent_t) || part * DEV_PART + cnt > total) {
+            sx_answer(8, SX_SIZE, 0);
+            break;
+        }
+        if (part && dev.n != total) {
+            sx_answer(8, SX_ORDER, 0);
+            break;
+        }
+        if (!part) {
+            dev_none();
+            memcpy(dev.name, b, sizeof dev.name - 1u);
+            dev.n = (uint8_t)total;
+        }
+        memcpy(&dev.e[part * DEV_PART], b + 24, cnt * sizeof(dev_ent_t));
+        for (i = 0; i < dev.n; i++)          /* (parts still to come are plain controllers until they do) */
+            if (dev.e[i].kind != CZ_OUT_NRPN)
+                dev.e[i].kind = CZ_OUT_CC;
+        dev.sum = cz_sum((const uint8_t *)&dev, sizeof dev - 4u);
+        if (!dev_ok(&dev)) {
+            dev_none();
+            sx_answer(8, SX_NOT_ART, 0);
+            break;
+        }
+        set_dirty = 1;
+        all_dirty();
+        if (!part)
+            app_say("DEVICE", total ? dev.name : "NONE");
+        sx_answer(8, SX_OK, part);
+        break;
+    }
     case 0x06: {
         uint8_t b[CZ_IMG_W];
         if (!lv.on || sx_unpack(p + 4, n - 4u, b, sizeof b) != sizeof b)
@@ -536,6 +704,15 @@ static void keep_step(void)                  /* one sector a frame, so the scree
         ui.d_head = 1;
         return;
     }
+    if (!ck.failed && (!plat_data(KEEP_DEV) || memcmp(plat_data(KEEP_DEV), &dev, sizeof dev))) {   /* the device list */
+        if (plat_data_erase(KEEP_DEV))
+            ck.failed = 1;
+        for (j = 0; !ck.failed && j < sizeof dev; j += 256u)
+            if (plat_data_write(KEEP_DEV + j, (const uint8_t *)&dev + j, sizeof dev - j < 256u ? sizeof dev - j : 256u))
+                ck.failed = 1;
+        if (!plat_data(KEEP_DEV) || memcmp(plat_data(KEEP_DEV), &dev, sizeof dev))
+            ck.failed = 1;
+    }
     if (!ck.failed) {
         memset(&k, 0, sizeof k);
         k.magic = KEEP_MAGIC;
@@ -565,7 +742,7 @@ static void link_set(uint32_t alone)
     ui.link_now = (uint8_t)alone;
     plat_usb_host((int)alone);
     for (k = 0; k < CZ_NCURVE; k++)
-        ui.cc_last[k] = 255;
+        ui.out_last[k] = 0xFFFFu;
     ui.d_foot = 1;
 }
 
@@ -602,32 +779,82 @@ static void link_task(void)
         return;
     }
     for (k = 0; k < CZ_NCURVE; k++)
-        ui.cc_last[k] = 255;
+        ui.out_last[k] = 0xFFFFu;
     ui.d_foot = 1;
 }
 
-/* the curves out as controllers: each one's height times its depth, sent when it changes */
+/* the curves out: each one's height times its depth, sent when it changes, as whatever its OUT says */
+static void cc_send(uint32_t num, uint32_t v)
+{
+    plat_midi_send(0x0Bu | (0xB0u | cz_set.chan) << 8 | num << 16 | v << 24, TO_USB | TO_BLE);
+}
+
+static void onote_off(uint32_t k)
+{
+    if (ui.onote[k]) {
+        plat_midi_send(0x08u | (0x80u | cz_set.chan) << 8 | (uint32_t)ui.onote[k] << 16, TO_USB | TO_BLE);
+        ui.onote[k] = 0;
+    }
+}
+
 static void cc_task(void)
 {
     uint32_t k;
     if (plat_usb_lost()) {
         cz_release_all();
-        for (k = 0; k < CZ_NCURVE; k++)
-            ui.cc_last[k] = 255;
+        for (k = 0; k < CZ_NCURVE; k++) {
+            ui.out_last[k] = 0xFFFFu;
+            ui.onote[k] = 0;
+        }
     }
-    if (!cz_st.running)
-        return;
     for (k = 0; k < CZ_NCURVE; k++) {
-        uint32_t v = (uint32_t)(cz_st.cval[k] * (float)cz_set.cv[k].depth * 1.27f + 0.5f);
-        if (!cz_set.cv[k].cc)
+        float h = cz_st.cval[k], d = (float)cz_set.cv[k].depth * 0.01f;
+        uint32_t v, top;
+        if (!cz_st.running || cz_set.cv[k].out != CZ_OUT_NOTES)
+            onote_off(k);                    /* stopped, or the curve sent elsewhere: its note is let go */
+        if (!cz_st.running || cz_set.cv[k].out == CZ_OUT_OFF || plat_midi_out_room(TO_USB) < 4u)
             continue;
-        if (v > 127u)
-            v = 127;
-        if (v == ui.cc_last[k] || !plat_midi_out_room(TO_USB))
-            continue;
-        ui.cc_last[k] = (uint8_t)v;
+        switch (cz_set.cv[k].out) {
+        case CZ_OUT_CC:
+        case CZ_OUT_PRESS:
+            v = (uint32_t)(h * d * 127.0f + 0.5f);
+            v = v > 127u ? 127u : v;
+            if (v == ui.out_last[k])
+                continue;
+            if (cz_set.cv[k].out == CZ_OUT_CC)
+                cc_send(cz_set.cv[k].msb, v);
+            else
+                plat_midi_send(0x0Du | (0xD0u | cz_set.chan) << 8 | v << 16, TO_USB | TO_BLE);
+            break;
+        case CZ_OUT_NRPN:                    /* the parameter's number, then its value: 14 bits when it needs them */
+            top = cz_set.cv[k].max ? cz_set.cv[k].max : 127u;
+            v = (uint32_t)(h * d * (float)top + 0.5f);
+            v = v > top ? top : v;
+            if (v == ui.out_last[k])
+                continue;
+            cc_send(99, cz_set.cv[k].msb);
+            cc_send(98, cz_set.cv[k].lsb);
+            cc_send(6, top > 127u ? v >> 7 : v);
+            if (top > 127u)
+                cc_send(38, v & 127u);
+            break;
+        case CZ_OUT_BEND:                    /* the middle of the curve is no bend */
+            v = (uint32_t)clamp(8192 + (int32_t)((h - 0.5f) * 2.0f * d * 8191.0f), 0, 16383);
+            if (v == ui.out_last[k])
+                continue;
+            plat_midi_send(0x0Eu | (0xE0u | cz_set.chan) << 8 | (v & 127u) << 16 | (v >> 7) << 24, TO_USB | TO_BLE);
+            break;
+        default:                             /* NOTES: a new height that is a new note plays it */
+            v = (uint32_t)cz_curve_note(h, cz_set.cv[k].depth);
+            if (v == ui.onote[k])
+                continue;
+            onote_off(k);
+            ui.onote[k] = (uint8_t)v;
+            plat_midi_send(0x09u | (0x90u | cz_set.chan) << 8 | v << 16 | 100u << 24, TO_USB | TO_BLE);
+            break;
+        }
+        ui.out_last[k] = (uint16_t)v;
         ui.cc_out++;
-        plat_midi_send(0x0Bu | (0xB0u | cz_set.chan) << 8 | (uint32_t)cz_set.cv[k].cc << 16 | v << 24, TO_USB | TO_BLE);
     }
 }
 
@@ -945,6 +1172,8 @@ static void strip(void)                      /* the wave that is playing, or the
         cv_rect(x - 2, y - 2, 5, 5, C_WHITE);
         if (k >= cz_art.ncurve && !art_builtin)
             cv_text(4, 3, &FONT_T, "NOT IN THE FILE: A STAND-IN", C_GRAY);
+        if (cz_set.cv[k].label[0])           /* the parameter it moves on the other machine, by name */
+            cv_text(236 - text_w(&FONT_T, cz_set.cv[k].label), 31, &FONT_T, cz_set.cv[k].label, C_AMB);
     }
     cv_blit(0, 106);
 }
@@ -999,7 +1228,7 @@ void app_ui_init(void)
     lcd_fill(0, 0, 240, 240, C_BLACK);
     memset(&ui, 0, sizeof ui);
     for (k = 0; k < CZ_NCURVE; k++)
-        ui.cc_last[k] = 255;
+        ui.out_last[k] = 0xFFFFu;
     ui.pal_amb = pal[3];
     ui.pal_hi = pal[4];
     ui.boot_link = cz_set.link == CZ_LINK_ALONE;
@@ -1087,6 +1316,7 @@ void app_host_reboot(void)                   /* a power cycle: RAM holds nothing
     memset(&ck, 0, sizeof ck);
     memset(&rx, 0, sizeof rx);
     memset(&lv, 0, sizeof lv);
+    memset(&dev, 0, sizeof dev);
     set_dirty = 0;
 }
 
@@ -1135,8 +1365,16 @@ int app_expect(const char *what, int *got)
         *got = cz_set.release;
     else if (sscanf(what, "to%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)
         *got = cz_set.cv[k - 1].to;
-    else if (sscanf(what, "cc%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)
-        *got = cz_set.cv[k - 1].cc;
+    else if (sscanf(what, "cc%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)     /* its controller; 0: not one */
+        *got = cz_set.cv[k - 1].out == CZ_OUT_CC ? cz_set.cv[k - 1].msb : 0;
+    else if (sscanf(what, "out%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)    /* 0 off, 1 CC, 2 NRPN, 3 bend, 4 pressure, 5 notes */
+        *got = cz_set.cv[k - 1].out;
+    else if (sscanf(what, "nrpn%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)   /* msb * 128 + lsb */
+        *got = cz_set.cv[k - 1].msb * 128 + cz_set.cv[k - 1].lsb;
+    else if (sscanf(what, "max%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)
+        *got = cz_set.cv[k - 1].max;
+    else if (!strcmp(what, "dev_n"))             /* parameters in the device list */
+        *got = dev.n;
     else if (sscanf(what, "depth%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)
         *got = cz_set.cv[k - 1].depth;
     else if (sscanf(what, "len%d", &k) == 1 && k >= 1 && k <= (int)CZ_NCURVE)   /* beats */
@@ -1249,6 +1487,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         got = PAGE_NAME[cz_set.page];
     else if (!strcmp(a, "art"))
         got = cz_art.name;
+    else if (!strcmp(a, "dev"))                  /* the device list's name */
+        got = dev.name;
+    else if (!strncmp(a, "label", 5) && a[5] >= '1' && a[5] <= '4')   /* label1 .. label4: a curve's named parameter */
+        got = cz_set.cv[a[5] - '1'].label;
     want = strstr(plat_host_line, a);
     want = want ? want + strlen(a) : "";
     while (*want == ' ' || *want == '\t')

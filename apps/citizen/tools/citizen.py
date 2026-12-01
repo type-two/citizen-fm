@@ -17,6 +17,10 @@
                                     [--fps N] [--as wave|spectrum] [--flip] [--for SECONDS] [--pen]
     citizen.py bridge --to NAME     pass the FM-1's notes and controllers on to another MIDI port, and that
                                     port's clock and notes back (MAC mode: the Mac is the cable)
+    citizen.py devices [WORDS]      the machines whose controls it knows by name (an online list of about 480)
+    citizen.py device WORDS         send one machine's controls to the FM-1: a curve's OUT then steps through them
+                                    by name. [--pick filter,lfo] keeps only those; [--dry] shows them, sends nothing;
+                                    "device none" takes the list away; [--csv FILE] reads a list of your own
     citizen.py ports                the MIDI ports this Mac has
     citizen.py frames FILE.czn      the SysEx frames as hex lines (the simulator's "frames" command reads them)
     citizen.py liveframes VIDEO N   the first N live frames of a video as hex lines, two lines each
@@ -491,6 +495,179 @@ def send(blob, port="Citizen"):
         print(f"\r  sent in {time.time() - t0:.1f} s. Press SAVE on the FM-1 to keep it.")
 
 
+# -------------------------------------------------------------- device lists ---
+# The names and numbers of other machines' controls come from the MIDI CC & NRPN database kept by Pencil Research
+# (github.com/pencilresearch/midi, CC BY-SA 4.0). Nothing of it is in this repository: a machine's file is fetched
+# when it is asked for and kept in ~/.cache/citizen.
+DB_REPO, DB_BRANCH = "pencilresearch/midi", "main"
+DB_CREDIT = "names and numbers: MIDI CC & NRPN database, Pencil Research and contributors, CC BY-SA 4.0 (github.com/pencilresearch/midi)"
+DEV_MAX, DEV_PART = 96, 28
+OUT_CC, OUT_NRPN = 1, 2
+SHORT = {"FREQUENCY": "FREQ", "RESONANCE": "RESO", "FILTER": "FLT", "OSCILLATOR": "OSC", "ENVELOPE": "ENV", "LEVEL": "LVL",
+         "VOLUME": "VOL", "FEEDBACK": "FDBK", "AMOUNT": "AMT", "DEPTH": "DPTH", "SPEED": "SPD", "DESTINATION": "DEST",
+         "MODULATION": "MOD", "REVERB": "REV", "DELAY": "DLY", "OVERDRIVE": "DRIVE", "PARAMETER": "PARAM",
+         "ALGORITHM": "ALGO", "HARMONICS": "HARM", "MULTIPLIER": "MULT", "WAVEFORM": "WAVE", "PORTAMENTO": "PORTA",
+         "SUSTAIN": "SUS", "RELEASE": "REL", "ATTACK": "ATK", "DECAY": "DCY", "TRACK": "TRK", "SAMPLE": "SMP",
+         "CUTOFF": "CUT", "INTENSITY": "INT", "BALANCE": "BAL", "PARAMETERS": "", "AMPLIFIER": "AMP", "AMPLITUDE": "AMP",
+         "POSITION": "POS", "DISTORTION": "DIST", "COMPRESSOR": "COMP", "SEQUENCER": "SEQ", "MASTER": "MST",
+         "EFFECT": "FX", "EFFECTS": "FX", "CHORUS": "CHO", "OFFSET": "OFS", "LENGTH": "LEN", "TIME": "TIME", "MIX": "MIX",
+         "AND": "", "THE": "", "OF": ""}
+WANTED = ["cutoff", "filter", "freq", "reso", "level", "volume", "pan", "lfo", "delay", "reverb", "drive", "attack",
+          "decay", "release", "pitch", "tune", "mix", "depth", "rate", "speed", "feedback", "chorus", "harm", "ratio"]
+
+
+def fetch(url):
+    import urllib.request
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "citizen-fm"}), timeout=20) as r:
+        return r.read()
+
+
+def db_index():
+    """every machine's file in the database -> [(manufacturer, device, path)]"""
+    import json
+    cache = pathlib.Path.home() / ".cache" / "citizen" / "index.json"
+    if not cache.exists() or time.time() - cache.stat().st_mtime > 7 * 86400:
+        try:
+            tree = json.loads(fetch(f"https://api.github.com/repos/{DB_REPO}/git/trees/{DB_BRANCH}?recursive=1"))
+            paths = [t["path"] for t in tree.get("tree", []) if t["path"].endswith(".csv") and "/" in t["path"]
+                     and not t["path"].endswith(".triggers.csv")]
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text(json.dumps(paths))
+        except Exception as e:
+            if not cache.exists():
+                sys.exit(f"could not reach the list of machines ({e}). It needs the internet the first time.")
+    import json as j
+    return [(p.split("/")[0], pathlib.Path(p).stem, p) for p in j.loads(cache.read_text())]
+
+
+def db_find(words):
+    idx, want = db_index(), words.lower().split()
+    hits = [d for d in idx if all(w in f"{d[0]} {d[1]}".lower() for w in want)]
+    exact = [d for d in hits if d[1].lower() == words.lower() or f"{d[0]} {d[1]}".lower() == words.lower()]
+    return exact or hits
+
+
+def db_csv(path):
+    import urllib.parse
+    cache = pathlib.Path.home() / ".cache" / "citizen" / "midi" / path
+    if not cache.exists():
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_bytes(fetch(f"https://raw.githubusercontent.com/{DB_REPO}/{DB_BRANCH}/{urllib.parse.quote(path)}"))
+    return cache.read_text(encoding="utf-8", errors="replace")
+
+
+def short_name(text, room=12):
+    """a control's name in the capitals the FM-1 has room for: whole words if they fit, then the usual short forms,
+    then the longest word without its vowels"""
+    words = ["".join(c for c in w if c.isalnum()) for w in text.upper().replace("/", " ").replace("-", " ").split()]
+    words = [w for w in words if w and w not in ("AND", "THE", "OF", "PARAMETERS")]
+    if len(" ".join(words)) > room:
+        words = [w for w in (SHORT.get(w, w) for w in words) if w]
+    out = " ".join(words)
+    while len(out) > room and any(len(w) > 4 for w in words):
+        k = max(range(len(words)), key=lambda n: len(words[n]))
+        w = words[k]
+        words[k] = (w[0] + "".join(c for c in w[1:] if c not in "AEIOU"))[:max(4, len(w) - 1)]
+        if words[k] == w:
+            words[k] = w[:-1]
+        out = " ".join(words)
+    return out[:room].strip()
+
+
+def control_name(section, param, room=12):
+    """the control's name with what it belongs to in front, when that fits and says something new"""
+    label = short_name(param, room)
+    sec = (SHORT.get(short_name(section, 20).split(" ")[0], short_name(section, 20).split(" ")[0]) if section.strip() else "")[:4]
+    if sec and not label.startswith(sec[:3]) and len(sec) + 1 + len(label) <= room:
+        return f"{sec} {label}"
+    return label
+
+
+def num(v, lo=0, hi=127):
+    try:
+        n = int(float(str(v).strip()))
+    except ValueError:
+        return None
+    return n if lo <= n <= hi else None
+
+
+def device_entries(text, pick=None):
+    """a machine's file -> (its name, [(kind, msb, lsb, max, short name, full name)]), the most useful first"""
+    import csv
+    import io
+    rows, name, seen = [], "", {}
+    for order, r in enumerate(csv.DictReader(io.StringIO(text))):
+        name = name or f"{r.get('manufacturer', '').strip()} {r.get('device', '').strip()}".strip()
+        full = f"{r.get('section', '').strip()}: {r.get('parameter_name', '').strip()}".strip(": ")
+        cc, nm, nl = num(r.get("cc_msb")), num(r.get("nrpn_msb")), num(r.get("nrpn_lsb"))
+        cmax, nmax = num(r.get("cc_max_value")) or 127, num(r.get("nrpn_max_value"), 1, 16383) or 127
+        if cc in (0, 6, 32, 38, 98, 99, 100, 101) or (cc is not None and cc >= 120):
+            cc = None                                        # (bank, data entry and channel-mode numbers are not controls)
+        if cc is not None and not (nm is not None and nl is not None and nmax > cmax):
+            entry = (OUT_CC, cc, 0, 127)
+        elif nm is not None and nl is not None:              # no controller, or the NRPN is finer: 14 bits
+            entry = (OUT_NRPN, nm, nl, nmax)
+        else:
+            continue
+        if pick and not any(p in full.lower() for p in pick):
+            continue
+        score = sum(w in full.lower() for w in WANTED)
+        rows.append((-score, order, entry, r.get("section", "").strip(), r.get("parameter_name", "").strip(), full))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    out = []
+    for _, _, entry, section, param, full in rows[:DEV_MAX]:
+        label = control_name(section, param)
+        if label in seen or not label:                       # two controls of one name: squeeze the section in
+            label = short_name(f"{short_name(section, 4)} {param}")
+        n = 2
+        while label in seen:
+            label = f"{label[:10]} {n}"
+            n += 1
+        seen[label] = 1
+        out.append((*entry, label, full))
+    return name, out
+
+
+def device_frames(name, entries):
+    """the device list as SysEx frames (PROTOCOL.md 08): 28 controls a frame"""
+    head = name.upper().encode("ascii", "replace")[:23].ljust(24, b"\0")
+    out = []
+    for part in range(max(1, -(-len(entries) // DEV_PART))):
+        body = head
+        for kind, msb, lsb, top, label, _ in entries[part * DEV_PART:(part + 1) * DEV_PART]:
+            body += bytes([kind, msb, lsb, top >> 7 & 0x7F, top & 0x7F]) + label.encode("ascii", "replace")[:12].ljust(13, b"\0")
+        out.append([0xF0, *SX, 0x08, part, len(entries), *pack7(body), 0xF7])
+    return out
+
+
+def device_show(name, entries):
+    print(f"{name}: {len(entries)} controls")
+    for n, (kind, msb, lsb, top, label, full) in enumerate(entries, 1):
+        code = f"CC {msb}" if kind == OUT_CC else f"NRPN {msb}.{lsb}" + (f" (to {top})" if top > 127 else "")
+        print(f"  {n:2d}  {label:12s}  {code:22s} {full}")
+
+
+def device_send(name, entries, port="Citizen"):
+    import mido
+    i, o = find_fm1(port)
+    with mido.open_input(i) as pin, mido.open_output(o) as pout:
+        for f in device_frames(name, entries):
+            for _ in pin.iter_pending():
+                pass
+            pout.send(mido.Message("sysex", data=f[1:-1]))
+            end, status = time.time() + 1.0, None
+            while time.time() < end and status is None:
+                for m in pin.iter_pending():
+                    if m.type == "sysex" and list(m.data[:5]) == [*SX, 0x7F, 0x08]:
+                        status = m.data[5]
+                time.sleep(0.0005)
+            if status is None:
+                sys.exit("the FM-1 did not answer: device lists need CITIZEN 0.3 or later")
+            if status:
+                sys.exit(f"the FM-1 said: {STATUS[status] if status < len(STATUS) else status}")
+    print(f"  sent to {o}. On a curve's page, OUT now steps through these by name. SAVE keeps the list.")
+
+
 # --------------------------------------------------------------------- live ---
 def live_pair(frame, before, scan, how, heights=None):
     """a frame and the FM-1's scan -> (the wave frame, the picture-line frame, this frame's brightness for the next)"""
@@ -867,6 +1044,16 @@ def main():
     p.add_argument("--to", required=True)
     p.add_argument("--port", default="Citizen")
     sub.add_parser("ports")
+    p = sub.add_parser("devices")
+    p.add_argument("words", nargs="*")
+    p = sub.add_parser("device")
+    p.add_argument("words", nargs="*")
+    p.add_argument("--pick", help="keep only controls whose name has one of these, e.g. filter,lfo")
+    p.add_argument("--dry", action="store_true", help="show the list, send nothing")
+    p.add_argument("--csv", help="a list of your own, in the database's format")
+    p.add_argument("--port", default="Citizen")
+    p = sub.add_parser("deviceframes")
+    p.add_argument("csv")
     p = sub.add_parser("frames")
     p.add_argument("file")
     p = sub.add_parser("demo")
@@ -892,6 +1079,37 @@ def main():
             print(" ".join(f"{b:02X}" for b in f))
     elif a.cmd == "bridge":
         bridge(a.to, a.port)
+    elif a.cmd == "devices":
+        hits = db_find(" ".join(a.words))
+        for man, dev, _ in sorted(hits):
+            print(f"  {man}: {dev}")
+        print(f"{len(hits)} machines. {DB_CREDIT}")
+    elif a.cmd == "device":
+        words = " ".join(a.words)
+        pick = [p.strip().lower() for p in a.pick.split(",") if p.strip()] if a.pick else None
+        if a.csv:
+            name, entries = device_entries(pathlib.Path(a.csv).read_text(), pick)
+        elif words.lower() == "none":
+            name, entries = "", []
+        else:
+            hits = db_find(words)
+            if len(hits) != 1:
+                for man, dev, _ in sorted(hits)[:40]:
+                    print(f"  {man}: {dev}")
+                sys.exit(f"{len(hits)} machines match {words!r}: say more of the name" if hits else
+                         f"no machine matches {words!r}. citizen devices lists them all")
+            name, entries = device_entries(db_csv(hits[0][2]), pick)
+            print(f"  {DB_CREDIT}")
+        if entries or words.lower() == "none":
+            device_show(name or "no list", entries)
+        if not entries and words.lower() != "none":
+            sys.exit("no controls with a controller or NRPN number were found in it")
+        if not a.dry:
+            device_send(name, entries, a.port)
+    elif a.cmd == "deviceframes":
+        name, entries = device_entries(pathlib.Path(a.csv).read_text())
+        for f in device_frames(name, entries):
+            print(" ".join(f"{b:02X}" for b in f))
     elif a.cmd == "ports":
         import mido
         print("in:  " + "\n     ".join(mido.get_input_names() or ["none"]))

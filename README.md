@@ -18,6 +18,10 @@ A firmware for the M-VAVE FM-1: a wavetable synth and modulation source made fro
   brightness, motion, warmth and centre of light over its length are the four curves.
 - LIVE: a moving picture (a video file, or any Syphon source such as VDMX or ProjectMilkSyphon) plays it frame
   by frame. The row the FM-1's scan points at is the wave; the frame's four measures stand in for the curves.
+- A curve goes out as a controller, a 14-bit parameter (NRPN), pitch bend, channel pressure or notes; and inside
+  it can play CITIZEN's own notes, kept to the artwork's scale.
+- `citizen device NAME` sends one machine's controls by name (from the Pencil Research MIDI CC & NRPN database,
+  CC BY-SA 4.0, fetched when asked for and not part of this repository), and a curve's OUT steps through them.
 - ATTITUDE (SEQ, on as it comes): the same controls under other names, OPINION for SCAN, GATEKEEP for CUTOFF,
   SNOB for a curve's DEPTH and so on (`ATT` in `app.c`). Only the words change.
 - Two links: MAC (a computer on the USB port; artwork is sent this way) and ALONE (the FM-1 hosts one USB MIDI
@@ -48,6 +52,8 @@ tools/citizen.py live clip.mp4                   # a looped video plays it live
 tools/citizen.py live syphon:VDMX --fps 20       # a Syphon source plays it live
 tools/citizen.py live screen:pick --pen          # a canvas on the screen plays as it is painted; the pen is the playhead
 tools/citizen.py live pen                        # the pen or mouse alone moves the four curves (firmware 0.2)
+tools/citizen.py device digitone                 # that machine's controls by name, onto the FM-1 (firmware 0.3)
+tools/citizen.py devices korg                    # which machines it knows
 tools/citizen.py bridge --to Digitone            # MAC link: pass the FM-1's MIDI on, and the clock back
 tools/citizen.py ports
 tools/citizen.py demo tests/art/demo.psd         # a small Photoshop file to try
@@ -65,7 +71,7 @@ tools/fake_fm1.py 20                             # a stand-in FM-1 on a virtual 
 | `app.c`, `app.h` | The panel, the screen, the SysEx receiver, SAVE, the two links. |
 | `tools/citizen.py` | Photoshop file or video to artwork, sender, live sender (file or Syphon), bridge. |
 | `tools/fake_fm1.py` | A stand-in for the firmware's side of the SysEx, for trying the sender. |
-| `tests/` | Simulator scripts: `basic`, `art` (arrival, theme, scale, SAVE), `curves`, `alone` (USB host), `live`, `pen`, `attitude` (the other names). `tests/art/demo.frames` is the demo Photoshop file as SysEx, `tests/art/live.frames` 24 live frames of the demo video. |
+| `tests/` | Simulator scripts: `basic`, `art` (arrival, theme, scale, SAVE), `curves`, `alone` (USB host), `live`, `pen`, `devices` (the device list, the kinds of OUT, curves as notes), `attitude` (the other names). `tests/art/demo.frames` is the demo Photoshop file as SysEx, `tests/art/live.frames` 24 live frames of the demo video. |
 
 ## Tried, and not
 
@@ -98,4 +104,4 @@ The guide with pictures is `apps/citizen/docs/guide.html`.
 
 Made by Monster Robot Soft. Apache-2.0 (`LICENSE`): use it, change it, share it, and keep `NOTICE` with it, which
 says who made it first. It is built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal and
-felucca-bsp by Leo Kuroshita (`base/`, MPL-2.0). This repository is made from FM-3000 (`cc2a1bc`), where the work is done.
+felucca-bsp by Leo Kuroshita (`base/`, MPL-2.0). This repository is made from FM-3000 (`7fa6fca`), where the work is done.

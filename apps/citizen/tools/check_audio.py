@@ -74,6 +74,17 @@ def alike(a, b, f0=261.63):
 
 check("the live picture does not sound like the artwork, alike", alike("live_during.wav", "live_before.wav"), 0.0, 0.9)
 check("after it the artwork sounds as before, alike", alike("live_after.wav", "live_before.wav"), 0.97, 1.0)
+x = load("curve_notes.wav").sum(axis=1)                  # a curve TO NOTES, a ramp looping twice a second: a run of notes
+step, notes = FS // 20, set()
+for i in range(0, len(x) - step, step):
+    seg = x[i:i + step]
+    if np.abs(seg).max() < 0.02:
+        continue
+    sp = np.abs(np.fft.rfft(seg * np.hanning(step), 8 * step))
+    f = np.fft.rfftfreq(8 * step, 1 / FS)
+    notes.add(int(round(69 + 12 * np.log2(f[np.argmax(sp > sp.max() * 0.3)] / 440))))
+check("curve_notes.wav different notes heard", len(notes), 4, 40)
+check("curve_notes.wav lowest note (C3 is 48; a twentieth of a second is a coarse ruler down there)", min(notes), 42, 52)
 for name in ("root.wav", "art000.wav", "art100.wav", "chord.wav"):
     check(f"{name} peak (no clipping)", np.abs(load(name)).max(), 0.02, 0.98)
 sys.exit(1 if fails else 0)

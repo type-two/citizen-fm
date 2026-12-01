@@ -34,13 +34,14 @@ Every frame is `F0 7D 43 5A cmd ... F7`. Numbers are sent seven bits to a byte, 
 | `05` | a wave and four heights, packed as a piece is | LIVE: 256 samples, signed 16-bit, low byte first, then four heights of 0 to 127 (brightness, motion, warmth, where the light is). 516 bytes before packing. |
 | `06` | a picture line, packed | LIVE: 120 pixels, RGB565 with the high byte first. Not answered. Ignored unless a `05` has started LIVE. |
 | `07` | four heights, one byte each | PEN: heights of 0 to 127 that take the place of the drawn curves' heights, with no wave: the artwork is still the sound. From 0.2. |
+| `08` | part, total, then the list packed | The device list: the name (24 bytes) and up to 28 controls, 18 bytes each: kind (1 controller, 2 NRPN), number or NRPN high half, NRPN low half, highest value in two 7-bit halves, a name of 12 characters ending in 0. Part 0 first; `total` controls in all, 96 at most; total 0 takes the list away. From 0.3. |
 
 The FM-1 answers every frame with `F0 7D 43 5A 7F cmd status value value F7`. The sender waits for each answer
 before sending the next frame.
 
 | status | Meaning | value |
 |---|---|---|
-| 0 | Done | After `02`: the next piece wanted. After `04`: how many pieces an artwork is. After `05` and `07`: the FM-1's scan, 0 to 1000. |
+| 0 | Done | After `02`: the next piece wanted. After `04`: how many pieces an artwork is. After `05` and `07`: the FM-1's scan, 0 to 1000. After `08`: the part. |
 | 1 | Wrong size | |
 | 2 | Out of order | The piece wanted |
 | 3 | Bad checksum | |

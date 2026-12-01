@@ -297,16 +297,72 @@ One page for each curve. The strip under the picture shows the curve, with a mar
 
 | Knob | What it does |
 |---|---|
-| K1 TO | What the curve moves inside CITIZEN: OFF, SCAN, CUTOFF, PITCH or LEVEL. |
-| K2 CC OUT | The MIDI controller number the curve is sent as, 1 to 127, or OFF. |
-| K3 DEPTH | How much of it is used. |
+| K1 TO | What the curve does inside CITIZEN: OFF, SCAN, CUTOFF, PITCH, LEVEL or NOTES. |
+| K2 OUT | What the curve is sent out as. See below. |
+| K3 DEPTH | How much of it is used. For NOTES, how wide: 100 is three octaves. |
 | K4 LENGTH | How long one pass takes: 1 or 2 beats, or 1, 2, 4 or 8 bars. |
 
 ![Curve 1, as drawn in the file](img/curve-1.png "Curve 1 from the file")
 
 As CITIZEN starts, curve 1 moves the SCAN over four bars, and curve 2 goes out as controller 74 over one bar.
-Controller 74 is the filter on many machines. Check the controller list in your machine's manual and set CC OUT
-to whatever you want the curve to move.
+Controller 74 is the filter on many machines.
+
+### What a curve can go out as
+
+Turning OUT steps through one long list:
+
+| OUT | What is sent |
+|---|---|
+| OFF | Nothing |
+| A named control | A control of the other machine, by its own name, once you have sent its list (next section) |
+| CC 1 to CC 127 | A MIDI controller by number |
+| BEND | Pitch bend. The middle of the curve is no bend. |
+| PRESS | Channel pressure (aftertouch) |
+| NOTES | Notes. The curve's height is the pitch, kept to the artwork's scale, from the C below middle C upward. A new note sounds each time the height reaches one. |
+
+Everything goes out on the CHANNEL set on the PLAY page, while the curves are going.
+
+### Curves that play notes
+
+NOTES is in both lists. As **TO** it plays CITIZEN's own sound; as **OUT** it plays the other machine. A stepped
+curve gives a sequence, a smooth one gives runs, and DEPTH sets how wide they range. With a video or the pen live,
+the picture or your hand plays the notes.
+
+## The other machine's controls, by name
+
+Numbers are hard to remember. If you tell CITIZEN which machine it is talking to, OUT shows that machine's own
+names for its controls.
+
+```
+citizen device digitone
+```
+
+That looks the machine up in a public list of about 480, shows what it found, and sends it to the FM-1.
+
+![A device list arriving](img/device-arrived.png "The list for a machine has arrived")
+
+Now OUT, just after OFF, steps through that machine's controls. The name shows on the curve's page, and the
+number is filled in for you.
+
+![OUT showing a control by name](img/device-out.png "Turning OUT: the control's name")
+
+![A curve's page with a named control](img/device-page.png "The name stays on the curve's page, bottom right")
+
+- `citizen devices` lists every machine it knows. `citizen devices korg` narrows it.
+- `citizen device nord lead a1 --pick filter,lfo` sends only the controls with those words in their names. A list
+  holds 96 controls at most; the ones that look most useful come first.
+- `citizen device digitone --dry` shows the list and sends nothing.
+- `citizen device none` takes the list away. A curve keeps the control it already chose.
+- SAVE keeps the list. The FM-1 holds one list at a time.
+- Some controls can be set more finely than a controller allows. Those are sent as a 14-bit parameter number
+  (NRPN) and show on the page as `N` and two numbers.
+- If your machine is not in the list, `citizen device --csv mine.csv` reads one of your own in the same format,
+  and plain controller numbers always work.
+
+The names and numbers come from the MIDI CC & NRPN database kept by Pencil Research and its contributors, under
+the Creative Commons BY-SA 4.0 licence (github.com/pencilresearch/midi). It is made by volunteers: if a control
+does the wrong thing, the number in the list may be wrong, and the plain number from your machine's manual is the
+one to trust. CITIZEN fetches a machine's file when you ask for it; none of that list is part of CITIZEN.
 
 If the file had fewer than four curve layers, the others are plain stand-ins (a ramp, a triangle, a sine, steps)
 and the page says so.
@@ -409,4 +465,7 @@ Not yet tried:
   against VDMX or ProjectMilkSyphon. Whether their pictures arrive the right way up is not known (`--flip`), and
   the steps for the loop above have not been tried.
 - SAVE, and switching off and on again, on the real FM-1.
+- Device lists, bend, pressure, 14-bit parameters and curves that play notes, on a real FM-1 or into a real
+  machine. They are new in 0.3 and have run in the simulator and the emulator; lists from the real database for a
+  Digitone, a Digitakt II and a Nord Lead A1 were sent to a stand-in program.
 - Pressure from a real drawing tablet. The pen's place, its button and its speed were tried with a mouse.

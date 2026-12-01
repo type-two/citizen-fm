@@ -1,0 +1,130 @@
+# The device list (tests/art/device.frames: tools/citizen.py deviceframes made them from tests/art/demo-device.csv, a
+# made-up machine of 32 controls), the kinds of thing a curve can go out as, and curves that play notes.
+wait 600
+tap SEQ
+expect attitude 0
+expect dev_n 0
+frames apps/citizen/tests/art/device.frames
+wait 50
+expect sx_status 0
+expect dev_n 32
+text dev MONSTER TESTBOX
+text msg1 DEVICE
+text msg2 MONSTER TESTBOX
+# curve 2's OUT: off, then the list's controls by name
+spin SELECT 3
+text page CURVE 2
+expect cc2 74
+text label2
+spin K2 -300
+expect out2 0
+text msg2 OFF
+spin K2 1
+expect out2 1
+expect cc2 74
+text label2 FREQUENCY
+text msg1 OUT
+text msg2 FREQUENCY
+wait 1500
+shot device.png
+# a control with only a fine parameter number: sent in 14 bits
+spin K2 8
+expect out2 2
+expect nrpn2 148
+expect max2 16383
+text label2 FINE TUNE
+out
+midi FA 00 00
+wait 30
+expect_out USB B0 63 01
+expect_out USB B0 62 14
+expect_out USB B0 06 00
+expect_out USB B0 26 00
+midi FC 00 00
+wait 20
+# past the list: plain controllers, then bend, pressure, notes
+spin K2 24
+expect out2 1
+expect cc2 1
+text label2
+spin K2 127
+expect out2 3
+text msg2 BEND
+out
+midi FA 00 00
+wait 30
+expect_out USB E0 01 00
+midi FC 00 00
+wait 20
+spin K2 1
+expect out2 4
+text msg2 PRESS
+out
+midi FA 00 00
+wait 30
+expect_out USB D0 00 00
+midi FC 00 00
+wait 20
+spin K2 1
+expect out2 5
+text msg2 NOTES
+spin K2 9
+expect out2 5
+# NOTES out: the curve's height is a note of the scale, C3 at its foot; stopping lets it go
+out
+midi FA 00 00
+wait 30
+expect_out USB 90 30 64
+midi FC 00 00
+wait 30
+expect_out USB 80 30 00
+# TO NOTES: the curve plays CITIZEN itself
+spin SELECT -1
+text page CURVE 1
+spin K1 9
+expect to1 5
+text msg1 TO
+text msg2 NOTES
+expect voices 0
+midi FA 00 00
+wait 60
+expect voices 1
+midi FC 00 00
+wait 2600
+expect voices 0
+# running by its own tempo, the ramp climbs through the scale: more than one note in two seconds
+spin K4 -4
+expect len1 1
+tap PLAY
+usb_rec curve_notes.wav
+wait 2000
+usb_recstop
+tap PLAY
+wait 2600
+expect voices 0
+spin K1 -4
+expect to1 1
+# SAVE keeps the list and what the curves chose; a curve keeps its control when the list goes
+spin SELECT 1
+spin K2 -300
+spin K2 3
+text label2 FLT ATTACK
+expect cc2 80
+tap SAVE
+wait 400
+expect saving 0
+reboot
+wait 600
+expect dev_n 32
+text dev MONSTER TESTBOX
+text label2 FLT ATTACK
+expect cc2 80
+sysex F0 7D 43 5A 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 F7
+expect sx_status 0
+expect dev_n 0
+text msg2 NONE
+text label2 FLT ATTACK
+expect cc2 80
+# a list that is not one is refused
+sysex F0 7D 43 5A 08 09 02 00 F7
+expect sx_status 1

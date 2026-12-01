@@ -55,6 +55,16 @@ uint32_t cz_sum(const uint8_t *p, uint32_t n)
     return h;
 }
 
+int32_t cz_curve_note(float height, uint32_t depth)
+{
+    int32_t n = 48 + 12 * cz_set.octave + (int32_t)(height * (float)(depth * 36u) * 0.01f + 0.5f), d;
+    n = n < 12 ? 12 : n > 120 ? 120 : n;
+    for (d = 0; d < 12; d++)
+        if (cz_art.scale >> ((n - d) % 12) & 1u)
+            return n - d;
+    return n;
+}
+
 uint32_t cz_beats(uint32_t len) { return 1u << (len < CZ_NLEN ? len : CZ_NLEN - 1u); }
 
 int cz_art_ok(const cz_art_t *a)
@@ -80,6 +90,7 @@ typedef struct {
 static voice_t voice[CZ_NVOICE];
 static uint32_t serial;
 static float cph[CZ_NCURVE];             /* the curves' places (the interrupt's own copy) */
+static uint8_t cnote[CZ_NCURVE];         /* the note each curve holds while it goes TO NOTES (0: none) */
 static uint8_t running;
 
 static void kill_all(void)
@@ -89,7 +100,7 @@ static void kill_all(void)
         voice[i].active = voice[i].gate = 0;
 }
 
-static void note_on(int32_t note, uint32_t vel)
+static void note_on(int32_t note, uint32_t vel, int played)   /* played: by a key or MIDI, not by a curve */
 {
     uint32_t i, pick = CZ_NVOICE, old = 0xFFFFFFFFu, held = 0;
     voice_t *v;
@@ -134,9 +145,17 @@ static void note_on(int32_t note, uint32_t vel)
     v->vel = 0.2f + 0.8f * (float)vel * (1.0f / 127.0f);
     v->freq = 440.0f * fm_exp2f((float)(note - 69) * (1.0f / 12.0f));
     v->serial = ++serial;
-    if (cz_set.retrig && !held)                      /* the first key of a phrase starts the curves again */
+    if (played && cz_set.retrig && !held)                      /* the first key of a phrase starts the curves again */
         for (i = 0; i < CZ_NCURVE; i++)
             cph[i] = 0.0f;
+}
+
+static void note_let_go(int32_t note)     /* a curve's own note: let go whatever HOLD says */
+{
+    uint32_t i;
+    for (i = 0; i < CZ_NVOICE; i++)
+        if (voice[i].active && voice[i].note == note)
+            voice[i].gate = 0;
 }
 
 static void note_off(int32_t note)
@@ -184,7 +203,7 @@ static void events_in(void)
         uint32_t e = nq[nq_r % NQ];
         nq_r++;
         if (e & 127u)
-            note_on((int32_t)(e >> 8), e & 127u);
+            note_on((int32_t)(e >> 8), e & 127u, 1);
         else
             note_off((int32_t)(e >> 8));
     }
@@ -218,7 +237,7 @@ static void events_in(void)
         } else if (st == 0xFCu) {
             running = 0;
         } else if ((st & 0xF0u) == 0x90u && d2) {
-            note_on((int32_t)d1, d2);
+            note_on((int32_t)d1, d2, 1);
         } else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) {
             note_off((int32_t)d1);
         } else if ((st & 0xF0u) == 0xB0u && d1 == 1u) {          /* the mod wheel is the scan */
@@ -373,6 +392,18 @@ void cz_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         cz_st.cph[k] = cph[k];
         cz_st.cval[k] = v;
+        if (cz_set.cv[k].to == CZ_TO_NOTES && (running || (live_on && !live_ending) || live_vals)) {
+            int32_t nt = cz_curve_note(v, cz_set.cv[k].depth);   /* a new height that is a new note plays it */
+            if (nt != cnote[k]) {
+                if (cnote[k])
+                    note_let_go(cnote[k]);
+                note_on(nt, 100u, 0);
+                cnote[k] = (uint8_t)nt;
+            }
+        } else if (cnote[k]) {               /* stopped, or the curve sent elsewhere: its note is let go */
+            note_let_go(cnote[k]);
+            cnote[k] = 0;
+        }
         switch (cz_set.cv[k].to) {
         case CZ_TO_SCAN:
             scan += v * d;
