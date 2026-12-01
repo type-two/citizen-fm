@@ -442,7 +442,7 @@ No computer. One USB cable goes from the FM-1 straight to the other machine, and
 
 ## What has been tried, and what has not
 
-CITIZEN was installed on an FM-1 on 1 December 2026 (0.1, then 0.2) and tested from the Mac it was plugged into:
+CITIZEN was installed on an FM-1 on 1 December 2026 (0.1, 0.2, then 0.3) and tested from the Mac it was plugged into:
 
 | Tried on the FM-1 | What happened |
 |---|---|
@@ -454,6 +454,7 @@ CITIZEN was installed on an FM-1 on 1 December 2026 (0.1, then 0.2) and tested f
 | Curves out as controllers | Sent on controller 74 after a MIDI Start |
 | Live from the screen, with the pen as the playhead (0.2) | About 19 waves a second from an Affinity window, every one answered |
 | The pen alone (0.2) | Every set of values answered, following the pointer |
+| A device list from the online database (0.3): a Digitone's 96 controls | Arrived and was accepted |
 
 Not yet tried:
 
@@ -465,7 +466,7 @@ Not yet tried:
   against VDMX or ProjectMilkSyphon. Whether their pictures arrive the right way up is not known (`--flip`), and
   the steps for the loop above have not been tried.
 - SAVE, and switching off and on again, on the real FM-1.
-- Device lists, bend, pressure, 14-bit parameters and curves that play notes, on a real FM-1 or into a real
-  machine. They are new in 0.3 and have run in the simulator and the emulator; lists from the real database for a
-  Digitone, a Digitakt II and a Nord Lead A1 were sent to a stand-in program.
+- Choosing a named control, bend, pressure, 14-bit parameters or NOTES on the real FM-1, and any of them into a
+  real machine. Those are chosen with the knob, so they have only run in the simulator and the emulator. Whether a
+  given machine answers as the list says is not known.
 - Pressure from a real drawing tablet. The pen's place, its button and its speed were tried with a mouse.
