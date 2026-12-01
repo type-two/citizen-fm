@@ -172,6 +172,61 @@ syphon:VDMX` picks a program by name when more than one is sharing. Ctrl-C stops
 `--fps 25` sends more often (up to 30), `--as spectrum` reads each line as harmonics, and `--flip` turns over a
 picture that arrives upside down.
 
+### Live from the screen: paint and it plays
+
+```
+citizen live screen:pick
+```
+
+This reads part of the Mac's screen as the moving picture, so a canvas in Photoshop, Affinity or any other program
+plays while you paint on it. `screen:pick` asks you to click the top left corner of the area and then the bottom
+right. The other ways to say which area:
+
+| Command | The area |
+|---|---|
+| `citizen live screen` | The whole main screen |
+| `citizen live screen:pick` | Two clicks: top left, then bottom right |
+| `citizen live screen:Affinity` | That program's biggest window, panels and all |
+| `citizen live screen:300,200,900,400` | 900 by 400 points, starting 300 across and 200 down |
+
+The area has to be visible on the screen: it reads what you see. macOS asks once for permission to record the
+screen.
+
+### The pen as the playhead
+
+```
+citizen live screen:pick --pen
+```
+
+With `--pen`, the pen (or the mouse) takes over two jobs while it is over the area:
+
+- **The wave is the row under the pen.** Move up and down the canvas and you move through its sound. Paint a
+  stroke and you hear that row change as the paint lands.
+- **The four curves are the pen itself:**
+
+| Curve | What it follows |
+|---|---|
+| 1 | How far across the area the pen is |
+| 2 | How high it is |
+| 3 | How hard it presses. A mouse counts as full pressure while its button is down. |
+| 4 | How fast it is moving |
+
+Each still goes wherever its page sends it, inside and out as a controller. So pressing harder can open the
+filter, and a fast stroke can turn something up on another machine.
+
+### The pen alone
+
+```
+citizen live pen
+```
+
+No picture is sent. The FM-1 keeps playing its own artwork, and the pen's four values take the place of the
+drawn curves, measured across the whole screen. It works over any program, whatever is in front.
+
+![The pen alone](img/pen.png "PEN: the marker on a curve's page follows the pen")
+
+This needs CITIZEN 0.2 or later on the FM-1. An older one does not answer, and `citizen` says so.
+
 ### The loop: it plays what it looks like
 
 ProjectMilkSyphon is a free Mac program from VIDVOX that draws MilkDrop visuals from sound and shares them over
@@ -352,3 +407,6 @@ Not yet tried:
   against VDMX or ProjectMilkSyphon. Whether their pictures arrive the right way up is not known (`--flip`), and
   the steps for the loop above have not been tried.
 - SAVE, and switching off and on again, on the real FM-1.
+- Pressure from a real drawing tablet. The pen's place, its button and its speed were tried with a mouse.
+- The pen alone on a real FM-1: it needs 0.2, which has only run in the simulator and the emulator. Live from the
+  screen was tried on the real FM-1 (14 waves a second from an Affinity window, every one answered).

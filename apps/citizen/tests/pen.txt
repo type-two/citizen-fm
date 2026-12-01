@@ -1,0 +1,56 @@
+# PEN: four heights from outside (a pen on the Mac: across, height, pressure, speed) in place of the drawn curves,
+# with the artwork still the sound.
+wait 600
+expect pen 0
+expect scan_now 250
+# the first curve goes to the scan, 60 deep: a pen all the way across pushes the scan 600 on
+sysex_out
+sysex F0 7D 43 5A 07 7F 00 40 00 F7
+expect sx_status 0
+expect pen 1
+expect pens 1
+text msg1 PEN
+# its answer carries the scan as it was when it came: 250 of 1000 is 01 7A
+expect_sysex F0 7D 43 5A 7F 07 00 01 7A F7
+sysex F0 7D 43 5A 07 7F 00 40 00 F7
+wait 400
+expect value1 >120
+expect value2 <6
+expect value3 >58
+expect value3 <70
+expect scan_now >820
+expect scan_now <860
+shot pen.png
+# half way across
+sysex F0 7D 43 5A 07 40 00 00 00 F7
+wait 400
+expect scan_now >530
+expect scan_now <570
+# the second curve goes out on controller 74 once the curves are going: the pen's height is sent
+sysex F0 7D 43 5A 07 00 64 00 00 F7
+tap PLAY
+wait 300
+out
+sysex F0 7D 43 5A 07 00 32 00 00 F7
+wait 400
+expect_out USB B0 4A 32
+tap PLAY
+# a held note is not disturbed
+midi 90 3C 64
+wait 200
+expect voices 1
+sysex F0 7D 43 5A 07 10 20 30 40 F7
+wait 200
+expect voices 1
+midi 80 3C 00
+# it goes quiet: the drawn curves again
+wait 1800
+expect pen 0
+text msg1 PEN
+text msg2 ENDED
+# (the drawn first curve moved a little while PLAY was on: it is a ramp)
+expect scan_now <330
+# too short is refused
+sysex F0 7D 43 5A 07 01 02 F7
+expect sx_status 1
+expect pen 0

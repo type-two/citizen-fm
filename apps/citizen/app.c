@@ -330,6 +330,7 @@ static void speak(void)
  *   04                   who is there
  *   05 packed            LIVE: a wave (256 samples) and four heights; answered with the scan, 0 .. 1000
  *   06 packed            LIVE: a line for the picture, 120 pixels; not answered
+ *   07 h1 h2 h3 h4       PEN: four heights, 0 .. 127, in place of the curves' own; answered with the scan
  * Every frame is answered: 7D 43 5A 7F cmd status value(2): status 0 done; value the next piece wanted. */
 #define SX_PIECE 448u
 enum { SX_OK, SX_SIZE, SX_ORDER, SX_SUM, SX_NOT_ART, SX_BUSY };
@@ -342,8 +343,9 @@ static struct {
 /* LIVE: waves from a moving picture, a line of it at a time down the screen */
 static uint8_t live_img[CZ_IMG_H * CZ_IMG_W * 2u] PLAT_POOL;
 static struct {
-    uint8_t on;
+    uint8_t on, pen;                     /* pen: heights alone are coming (cmd 07), the artwork still the sound */
     uint32_t t, waves, lines;            /* when the last wave came; how many, since boot */
+    uint32_t pen_t, pens;
 } lv;
 
 /* a frame's packed body: each group is the top bits, then up to 7 bytes without them. The bytes it held */
@@ -454,6 +456,21 @@ int app_sysex(const uint8_t *p, uint32_t n)
         sx_answer(5, SX_OK, (uint32_t)(cz_st.scan * 1000.0f + 0.5f));   /* the row the sender should read next */
         break;
     }
+    case 0x07:
+        if (n < 8u || ck.on || rx.on) {
+            sx_answer(7, n < 8u ? SX_SIZE : SX_BUSY, 0);
+            break;
+        }
+        cz_live_values(p + 4, 1);
+        if (!lv.pen) {
+            lv.pen = 1;
+            app_say("PEN", "");
+            all_dirty();
+        }
+        lv.pen_t = plat_ms();
+        lv.pens++;
+        sx_answer(7, SX_OK, (uint32_t)(cz_st.scan * 1000.0f + 0.5f));
+        break;
     case 0x06: {
         uint8_t b[CZ_IMG_W];
         if (!lv.on || sx_unpack(p + 4, n - 4u, b, sizeof b) != sizeof b)
@@ -865,7 +882,7 @@ static void header(void)
         const char *p = PAGE_NAME[cz_set.page];
         int32_t x = cv_text(8, 5, &FONT_B, APP_NAME, C_WHITE);
         char t[8];
-        x = cv_text(x + 8, 9, &FONT_T, lv.on ? "LIVE" : cz_art.name, lv.on ? C_WHITE : C_AMB);
+        x = cv_text(x + 8, 9, &FONT_T, lv.on ? "LIVE" : lv.pen ? "PEN" : cz_art.name, lv.on || lv.pen ? C_WHITE : C_AMB);
         int_text((int32_t)plat_cpu_pct(), t);    /* the effort: how much of the processor is in use */
         text_cat(t, "%");
         if (x + 8 + text_w(&FONT_T, t) < 226 - text_w(&FONT_B, p))
@@ -1011,7 +1028,13 @@ void app_frame(void)
         app_say("LIVE", "ENDED");
         all_dirty();
     }
-    if ((cz_st.voices || cz_st.running) && now - ui.anim_t >= 66u) {   /* 15 pictures a second while it moves */
+    if (lv.pen && now - lv.pen_t > 1500u) {  /* the pen went quiet: the drawn curves again */
+        lv.pen = 0;
+        cz_live_values(0, 0);
+        app_say("PEN", "ENDED");
+        all_dirty();
+    }
+    if ((cz_st.voices || cz_st.running || lv.pen) && now - ui.anim_t >= 66u) {   /* 15 pictures a second while it moves */
         ui.anim_t = now;
         ui.d_pic = ui.d_strip = 1;
     }
@@ -1160,6 +1183,10 @@ int app_expect(const char *what, int *got)
         *got = (int)lv.waves;
     else if (!strcmp(what, "live_lines"))
         *got = (int)lv.lines;
+    else if (!strcmp(what, "pen"))               /* a pen's heights are coming */
+        *got = lv.pen;
+    else if (!strcmp(what, "pens"))
+        *got = (int)lv.pens;
     else if (!strcmp(what, "cc_out"))            /* controllers sent since boot */
         *got = (int)ui.cc_out;
     else if (!strcmp(what, "mod"))

@@ -38,6 +38,7 @@ secs = float(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-
 scan = int(sys.argv[sys.argv.index("--scan") + 1]) if "--scan" in sys.argv else 250
 name = "FM-3000 Citizen (stand-in)"
 stage, on, nxt, arts, waves, lines, bad, t_first, t_last = bytearray(), False, 0, [], 0, 0, 0, None, None
+pens, last_pen = 0, []
 with mido.open_input(name, virtual=True) as pin, mido.open_output(name, virtual=True) as pout:
     def answer(cmd, status, v=0):
         pout.send(mido.Message("sysex", data=[*SX, 0x7F, cmd, status, v >> 7 & 0x7F, v & 0x7F]))
@@ -81,8 +82,13 @@ with mido.open_input(name, virtual=True) as pin, mido.open_output(name, virtual=
                 answer(5, 0, scan)
             elif cmd == 6:
                 lines += len(unpack7(body)) == 240
+            elif cmd == 7:
+                pens += 1
+                last_pen = body[:4]
+                answer(7, 0 if len(body) >= 4 else 1, scan)
         time.sleep(0.0005)
 for n, ok in arts:
     print(f"artwork {n!r}: {'whole, checksum good' if ok else 'BAD'}")
 rate = (waves - 1) / (t_last - t_first) if waves > 1 else 0
 print(f"live: {waves} waves ({rate:.1f} a second), {lines} picture lines, {bad} of the wrong size")
+print(f"pen: {pens} sets of heights, the last {list(last_pen)}")

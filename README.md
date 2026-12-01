@@ -2,6 +2,7 @@
 
 > **Just want to use it? You don't need anything on this page.**
 > Go to **[https://type-two.github.io/citizen-fm/](https://type-two.github.io/citizen-fm/)**: play it in your browser, or plug in your FM-1 and press Install (Chrome or Edge).
+> We recommend having M-VAVE's firmware 016 on the FM-1 first: that is what this was tested over.
 > The same page puts M-VAVE's own firmware back whenever you like. Everything below is for people who want the code.
 
 A firmware for the M-VAVE FM-1: a wavetable synth and modulation source made from a design file.
@@ -45,6 +46,8 @@ tools/citizen.py make poster.psd --preview p.png # only make the .czn, and a pic
 tools/citizen.py send clip.mp4 --slit 0.3        # a video: the line three tenths down each frame, through time
 tools/citizen.py live clip.mp4                   # a looped video plays it live
 tools/citizen.py live syphon:VDMX --fps 20       # a Syphon source plays it live
+tools/citizen.py live screen:pick --pen          # a canvas on the screen plays as it is painted; the pen is the playhead
+tools/citizen.py live pen                        # the pen or mouse alone moves the four curves (firmware 0.2)
 tools/citizen.py bridge --to Digitone            # MAC link: pass the FM-1's MIDI on, and the clock back
 tools/citizen.py ports
 tools/citizen.py demo tests/art/demo.psd         # a small Photoshop file to try
@@ -62,7 +65,7 @@ tools/fake_fm1.py 20                             # a stand-in FM-1 on a virtual 
 | `app.c`, `app.h` | The panel, the screen, the SysEx receiver, SAVE, the two links. |
 | `tools/citizen.py` | Photoshop file or video to artwork, sender, live sender (file or Syphon), bridge. |
 | `tools/fake_fm1.py` | A stand-in for the firmware's side of the SysEx, for trying the sender. |
-| `tests/` | Simulator scripts: `basic`, `art` (arrival, theme, scale, SAVE), `curves`, `alone` (USB host), `live`, `attitude` (the other names). `tests/art/demo.frames` is the demo Photoshop file as SysEx, `tests/art/live.frames` 24 live frames of the demo video. |
+| `tests/` | Simulator scripts: `basic`, `art` (arrival, theme, scale, SAVE), `curves`, `alone` (USB host), `live`, `pen`, `attitude` (the other names). `tests/art/demo.frames` is the demo Photoshop file as SysEx, `tests/art/live.frames` 24 live frames of the demo video. |
 
 ## Tried, and not
 
@@ -94,4 +97,4 @@ The guide with pictures is `apps/citizen/docs/guide.html`.
 
 Made by Monster Robot Soft. Apache-2.0 (`LICENSE`): use it, change it, share it, and keep `NOTICE` with it, which
 says who made it first. It is built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal and
-felucca-bsp by Leo Kuroshita (`base/`, MPL-2.0). This repository is made from FM-3000 (`d555f9a`), where the work is done.
+felucca-bsp by Leo Kuroshita (`base/`, MPL-2.0). This repository is made from FM-3000 (`9ddb99a`), where the work is done.

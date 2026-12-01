@@ -2,15 +2,19 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = ["numpy", "pillow", "psd-tools>=1.10", "mido", "python-rtmidi", "imageio-ffmpeg",
-#                 "syphon-python; sys_platform == 'darwin'"]
+#                 "syphon-python; sys_platform == 'darwin'", "mss",
+#                 "pyobjc-framework-Quartz; sys_platform == 'darwin'", "pyobjc-framework-Cocoa; sys_platform == 'darwin'"]
 # ///
 """CITIZEN's Mac side: turn a design file into artwork the FM-1 plays, send it, and pass its MIDI on.
 
     citizen.py make FILE [-o OUT.czn] [--as wave|spectrum] [--fit cover|contain] [--slit Y|all] [--preview OUT.png]
     citizen.py send FILE            make it if it is not a .czn, then send it to the FM-1 over USB
     citizen.py live SOURCE          a moving picture plays the FM-1 as it runs: SOURCE is a video file (looped),
-                                    "syphon" (the first Syphon server on this Mac) or "syphon:NAME"
-                                    [--fps N] [--as wave|spectrum] [--flip] [--for SECONDS]
+                                    "syphon" (the first Syphon server on this Mac) or "syphon:NAME",
+                                    "screen" (the whole main screen), "screen:pick" (click two corners),
+                                    "screen:X,Y,W,H" or "screen:APP" (that program's biggest window),
+                                    or "pen" (no picture: the pen or mouse alone moves the curves)
+                                    [--fps N] [--as wave|spectrum] [--flip] [--for SECONDS] [--pen]
     citizen.py bridge --to NAME     pass the FM-1's notes and controllers on to another MIDI port, and that
                                     port's clock and notes back (MAC mode: the Mac is the cable)
     citizen.py ports                the MIDI ports this Mac has
@@ -34,6 +38,12 @@ A video (make, send): 64 moments of it, first to last, are the 64 waves, so SCAN
 one line across the frame (--slit: how far down, 0 top .. 1 foot, or "all" for the whole frame's columns averaged), and
 the picture on the FM-1 is those lines stacked: time runs down it. Its four curves are the video's own movement over
 its length: 1 brightness, 2 motion, 3 warmth (red against blue), 4 where the light is, left to right.
+
+The screen live (live screen...): the same as a moving picture, read from part of the Mac's screen, so a canvas in
+Photoshop, Affinity or anything else plays as it is painted. With --pen the pen (or mouse) is the playhead: while
+it is over the area the wave is the row under it, and the four curves are the pen itself: 1 how far across, 2 how
+high, 3 pressure (a mouse: 1 while its button is down), 4 speed. "live pen" sends those four alone, with the
+FM-1's artwork still the sound.
 
 A moving picture live (live): every frame, the row the FM-1's SCAN points at becomes the wave that plays, and the
 same four measures take the place of the curves while it lasts. The FM-1 answers each wave with its scan, so its
@@ -482,14 +492,15 @@ def send(blob, port="Citizen"):
 
 
 # --------------------------------------------------------------------- live ---
-def live_pair(frame, before, scan, how):
+def live_pair(frame, before, scan, how, heights=None):
     """a frame and the FM-1's scan -> (the wave frame, the picture-line frame, this frame's brightness for the next)"""
     band = band_of(frame, scan)
     lum = np.interp(np.linspace(0, len(band) - 1, WLEN), np.arange(len(band)), band @ LUMA / 255)
     wave = waves(lum[None, :], how)[0]
     m, lum_now = measures(frame, before)
     m[1] = min(1.0, m[1] * 8)                                # (motion is small numbers: a cut is about 0.1)
-    heights = bytes(int(round(127 * min(1.0, max(0.0, x)))) for x in m)
+    if heights is None:
+        heights = bytes(int(round(127 * min(1.0, max(0.0, x)))) for x in m)
     line = Image.fromarray(np.clip(band, 0, 255).astype(np.uint8)[None, :, :], "RGB").resize((IMG_W // 2, 1), Image.BILINEAR)
     return ([0xF0, *SX, 0x05, *pack7(wave.tobytes() + heights), 0xF7],
             [0xF0, *SX, 0x06, *pack7(pixels565(line)), 0xF7], lum_now)
@@ -523,15 +534,184 @@ def syphon_frames(name, flip):
         client.stop()
 
 
-def live(source, how="wave", fps=15.0, flip=False, port="Citizen", seconds=0.0):
+# --------------------------------------------------------- the screen, the pen ---
+def main_screen():
+    """the main screen's size in points"""
+    from AppKit import NSScreen
+    f = NSScreen.mainScreen().frame()
+    return int(f.size.width), int(f.size.height)
+
+
+class Pen:
+    """where the pen or the mouse is, how hard it presses and how fast it moves. The place and the button need no
+    permission; pressure comes from a listener macOS may refuse (then a pressed button counts as full pressure)"""
+
+    def __init__(self):
+        import Quartz
+        self.q, self.pressure, self.last, self.speed = Quartz, None, None, 0.0
+        mask = sum(Quartz.CGEventMaskBit(e) for e in (Quartz.kCGEventMouseMoved, Quartz.kCGEventLeftMouseDragged,
+                                                      Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp))
+
+        def seen(proxy, kind, event, ref):
+            self.pressure = Quartz.CGEventGetDoubleValueField(event, Quartz.kCGMouseEventPressure)
+            return event
+
+        self.tap = Quartz.CGEventTapCreate(Quartz.kCGSessionEventTap, Quartz.kCGHeadInsertEventTap,
+                                           Quartz.kCGEventTapOptionListenOnly, mask, seen, None)
+        if self.tap:
+            src = Quartz.CFMachPortCreateRunLoopSource(None, self.tap, 0)
+            Quartz.CFRunLoopAddSource(Quartz.CFRunLoopGetCurrent(), src, Quartz.kCFRunLoopDefaultMode)
+            Quartz.CGEventTapEnable(self.tap, True)
+
+    def read(self):
+        """-> x, y in points from the main screen's top left; down; pressure 0 .. 1; speed 0 .. 1"""
+        from AppKit import NSEvent
+        self.q.CFRunLoopRunInMode(self.q.kCFRunLoopDefaultMode, 0, True)
+        p, down, now = NSEvent.mouseLocation(), bool(NSEvent.pressedMouseButtons() & 1), time.time()
+        x, y = p.x, main_screen()[1] - p.y
+        if self.last:
+            lx, ly, lt = self.last
+            v = ((x - lx) ** 2 + (y - ly) ** 2) ** 0.5 / max(now - lt, 1e-3)      # points a second
+            self.speed += (min(1.0, v / 1500) - self.speed) * 0.4
+        self.last = (x, y, now)
+        press = (self.pressure if self.pressure is not None and self.pressure > 0 else 1.0) if down else 0.0
+        return x, y, down, min(1.0, press), self.speed
+
+
+def pick_region():
+    """two clicks: the top left corner of the area, then the bottom right"""
+    from AppKit import NSEvent
+    pts, was = [], bool(NSEvent.pressedMouseButtons() & 1)
+    print("  click the top left corner of the area, then the bottom right corner", flush=True)
+    while len(pts) < 2:
+        down = bool(NSEvent.pressedMouseButtons() & 1)
+        if down and not was:
+            p = NSEvent.mouseLocation()
+            pts.append((int(p.x), int(main_screen()[1] - p.y)))
+            print(f"    corner {len(pts)}: {pts[-1][0]}, {pts[-1][1]}", flush=True)
+        was = down
+        time.sleep(0.01)
+    (x0, y0), (x1, y1) = pts
+    return min(x0, x1), min(y0, y1), max(abs(x1 - x0), 16), max(abs(y1 - y0), 16)
+
+
+def app_window(name):
+    """the biggest window on screen of the program called name -> x, y, w, h"""
+    import Quartz
+    wins = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements,
+                                             Quartz.kCGNullWindowID)
+    best = None
+    for w in wins:
+        b = w.get("kCGWindowBounds", {})
+        if w.get("kCGWindowLayer") == 0 and name.lower() in str(w.get("kCGWindowOwnerName", "")).lower():
+            if best is None or b["Width"] * b["Height"] > best[2] * best[3]:
+                best = (int(b["X"]), int(b["Y"]), int(b["Width"]), int(b["Height"]))
+    if best is None:
+        seen = sorted({str(w.get("kCGWindowOwnerName")) for w in wins if w.get("kCGWindowLayer") == 0})
+        sys.exit(f"no window of a program called {name!r} is on screen. on screen now: {', '.join(seen)}")
+    return best
+
+
+def screen_region(spec):
+    """what follows "screen" on the command line -> x, y, w, h in points"""
+    spec = spec.strip()
+    if not spec:
+        return (0, 0, *main_screen())
+    if spec.lower() == "pick":
+        return pick_region()
+    parts = spec.split(",")
+    if len(parts) == 4 and all(p.strip().lstrip("-").isdigit() for p in parts):
+        x, y, w, h = (int(p) for p in parts)
+        return x, y, max(w, 16), max(h, 16)
+    return app_window(spec)
+
+
+def screen_frames(region, fps):
+    """that part of the screen, again and again, small"""
+    import mss
+    x, y, w, h = region
+    k = min(1.0, 320 / max(w, 1))
+    size = (max(16, int(w * k)), max(16, int(h * k)))
+    with mss.MSS() as shot:
+        while True:
+            t = time.time()
+            raw = shot.grab({"left": x, "top": y, "width": w, "height": h})
+            im = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX").resize(size, Image.BILINEAR)
+            yield np.asarray(im)
+            time.sleep(max(0.0, 1 / fps - (time.time() - t)))
+
+
+def pen_heights(pen, region):
+    """-> (the four heights as bytes: across, height, pressure, speed; where down the area the pen is, or None)"""
+    x, y, down, press, speed = pen.read()
+    rx, ry, rw, rh = region
+    fx, fy = (x - rx) / max(rw, 1), (y - ry) / max(rh, 1)
+    inside = 0 <= fx <= 1 and 0 <= fy <= 1
+    vals = [min(1.0, max(0.0, fx)), 1 - min(1.0, max(0.0, fy)), press, speed]
+    return bytes(int(round(127 * v)) for v in vals), (fy if inside else None)
+
+
+def live_pen(port="Citizen", fps=30.0, seconds=0.0):
+    """no picture: the pen's four heights alone, the FM-1's artwork still the sound"""
     import mido
     i, o = find_fm1(port)
-    if source.lower().startswith("syphon"):
+    pen, region = Pen(), (0, 0, *main_screen())
+    sent = answered = refused = 0
+    t_end = time.time() + seconds if seconds > 0 else float("inf")
+    t_show = time.time()
+    with mido.open_input(i) as pin, mido.open_output(o) as pout:
+        print(f"  pen to {o}: 1 across, 2 height, 3 pressure{'' if pen.tap else ' (button only: macOS refused the listener)'}, "
+              f"4 speed   (ctrl-C stops)")
+        try:
+            while time.time() < t_end:
+                t = time.time()
+                h, _ = pen_heights(pen, region)
+                for _ in pin.iter_pending():
+                    pass
+                pout.send(mido.Message("sysex", data=[*SX, 0x07, *h]))
+                sent += 1
+                end = time.time() + 0.1
+                got = False
+                while time.time() < end and not got:
+                    for m in pin.iter_pending():
+                        if m.type == "sysex" and list(m.data[:5]) == [*SX, 0x7F, 0x07]:
+                            got = True
+                            refused += m.data[5] != 0
+                    time.sleep(0.0005)
+                answered += got
+                if time.time() - t_show > 1:
+                    print(f"\r  {sent} sent, {answered} answered: across {h[0]:3d} height {h[1]:3d} pressure {h[2]:3d} speed {h[3]:3d}   ",
+                          end="", flush=True)
+                    t_show = time.time()
+                time.sleep(max(0.0, 1 / fps - (time.time() - t)))
+        except KeyboardInterrupt:
+            pass
+    print(f"\n  {sent} sent, {answered} answered")
+    if sent and not answered:
+        print("  the FM-1 never answered: it needs CITIZEN 0.2 or later for the pen alone")
+    elif refused:
+        print(f"  {refused} were refused")
+
+
+def live(source, how="wave", fps=15.0, flip=False, port="Citizen", seconds=0.0, with_pen=False):
+    import mido
+    if source.lower() == "pen":
+        return live_pen(port, max(fps, 30.0), seconds)
+    i, o = find_fm1(port)
+    region = None
+    if source.lower().startswith("screen"):
+        region = screen_region(source.partition(":")[2])
+        print(f"  the screen: {region[2]} x {region[3]} at {region[0]}, {region[1]}")
+        src = screen_frames(region, fps)
+    elif source.lower().startswith("syphon"):
         src = syphon_frames(source.partition(":")[2], flip)
     else:
         if not pathlib.Path(source).exists():
             sys.exit(f"{source}: no such file (or say syphon, or syphon:NAME)")
         src = (f[::-1] if flip else f for f in video_frames(source, fps=fps, loop=True, realtime=True))
+    pen = Pen() if with_pen and region else None
+    if with_pen and not region:
+        print("  --pen goes with a screen source: left out")
     scan, before, sent, answered, t_show, t_next = 0.25, None, 0, 0, time.time(), time.time()
     t_end = time.time() + seconds if seconds > 0 else float("inf")
     with mido.open_input(i) as pin, mido.open_output(o) as pout:
@@ -544,7 +724,8 @@ def live(source, how="wave", fps=15.0, flip=False, port="Citizen", seconds=0.0):
                 if now < t_next:                             # a faster source: the frames between are let go
                     continue
                 t_next = max(t_next + 1 / fps, now)
-                wave, line, before = live_pair(frame, before, scan, how)
+                heights, row = pen_heights(pen, region) if pen else (None, None)
+                wave, line, before = live_pair(frame, before, scan if row is None else row, how, heights)
                 for _ in pin.iter_pending():
                     pass
                 pout.send(mido.Message("sysex", data=wave[1:-1]))
@@ -677,6 +858,7 @@ def main():
     p.add_argument("--fps", type=float, default=15.0)
     p.add_argument("--flip", action="store_true", help="the picture arrives upside down: turn it over")
     p.add_argument("--for", dest="seconds", type=float, default=0.0, help="stop by itself after this many seconds")
+    p.add_argument("--pen", action="store_true", help="with a screen source: the pen is the playhead and the four curves")
     p.add_argument("--port", default="Citizen")
     p = sub.add_parser("liveframes")
     p.add_argument("file")
@@ -704,7 +886,7 @@ def main():
         if a.cmd == "send":
             send(blob, a.port)
     elif a.cmd == "live":
-        live(a.source, a.how, min(30.0, max(1.0, a.fps)), a.flip, a.port, a.seconds)
+        live(a.source, a.how, min(30.0, max(1.0, a.fps)), a.flip, a.port, a.seconds, a.pen)
     elif a.cmd == "liveframes":
         for f in live_frames(a.file, a.n):
             print(" ".join(f"{b:02X}" for b in f))

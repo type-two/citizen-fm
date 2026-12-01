@@ -33,13 +33,14 @@ Every frame is `F0 7D 43 5A cmd ... F7`. Numbers are sent seven bits to a byte, 
 | `04` | | Who is there. |
 | `05` | a wave and four heights, packed as a piece is | LIVE: 256 samples, signed 16-bit, low byte first, then four heights of 0 to 127 (brightness, motion, warmth, where the light is). 516 bytes before packing. |
 | `06` | a picture line, packed | LIVE: 120 pixels, RGB565 with the high byte first. Not answered. Ignored unless a `05` has started LIVE. |
+| `07` | four heights, one byte each | PEN: heights of 0 to 127 that take the place of the drawn curves' heights, with no wave: the artwork is still the sound. From 0.2. |
 
 The FM-1 answers every frame with `F0 7D 43 5A 7F cmd status value value F7`. The sender waits for each answer
 before sending the next frame.
 
 | status | Meaning | value |
 |---|---|---|
-| 0 | Done | After `02`: the next piece wanted. After `04`: how many pieces an artwork is. After `05`: the FM-1's scan, 0 to 1000. |
+| 0 | Done | After `02`: the next piece wanted. After `04`: how many pieces an artwork is. After `05` and `07`: the FM-1's scan, 0 to 1000. |
 | 1 | Wrong size | |
 | 2 | Out of order | The piece wanted |
 | 3 | Bad checksum | |
@@ -59,3 +60,9 @@ The FM-1 moves from each wave to the next over the time between them, so the ste
 heights take the place of the drawn curves' heights, inside and as controllers out. When no `05` has come for a
 second and a half, it returns to the artwork. `05` is refused with status 5 while a SAVE is going or an artwork
 is arriving, and with status 1 if it is not 516 bytes.
+
+## PEN
+
+`07` alone, about thirty times a second, is a pen or a mouse on the Mac: how far across the screen it is, how
+high, how hard it presses and how fast it moves. The heights are used exactly as a live picture's are. With none
+for a second and a half the drawn curves come back. A firmware older than 0.2 does not answer `07`.

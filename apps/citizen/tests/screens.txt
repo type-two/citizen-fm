@@ -186,6 +186,15 @@ spin SELECT -9
 wait 1500
 tap SEQ
 wait 1500
+# the pen alone: across 100, height 40, pressure 90, speed 20, on a curve's page
+spin SELECT 2
+sysex F0 7D 43 5A 07 64 28 5A 14 F7
+wait 300
+sysex F0 7D 43 5A 07 64 28 5A 14 F7
+wait 300
+shot pen.png
+spin SELECT -2
+wait 2000
 # ATTITUDE: the same screens under the other names
 tap SEQ
 wait 1500

@@ -38,6 +38,15 @@ void cz_live_wave(const int16_t *w, const uint8_t *heights)
 
 void cz_live_stop(void) { live_stop = 1; }
 
+static volatile uint8_t live_vals;       /* the heights come from outside though the wave is the artwork's (a pen) */
+void cz_live_values(const uint8_t *heights, int on)
+{
+    uint32_t i;
+    for (i = 0; on && i < CZ_NCURVE; i++)
+        live_cv[i] = heights[i] > 127u ? 127u : heights[i];
+    live_vals = (uint8_t)(on != 0);
+}
+
 uint32_t cz_sum(const uint8_t *p, uint32_t n)
 {
     uint32_t h = 2166136261u;
@@ -324,6 +333,7 @@ void cz_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         kill_all();
         live_on = live_ending = 0;           /* (the artwork may be changing under it) */
         live_new = live_stop = 0;
+        live_vals = 0;
         cz_st.voices = cz_st.live = 0;
         cz_st.out_level = 0.0f;
         return;
@@ -355,7 +365,7 @@ void cz_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         j = (uint32_t)x;
         x -= (float)j;
         v = ((float)cz_art.curve[k][j & 255u] * (1.0f - x) + (float)cz_art.curve[k][(j + 1u) & 255u] * x) * (1.0f / 127.0f);
-        if (live_on && !live_ending) {       /* a live picture's own movement stands in for the drawn curve */
+        if ((live_on && !live_ending) || live_vals) {   /* a live picture's movement, or a pen, stands in for the drawn curve */
             live_val[k] += ((float)live_cv[k] * (1.0f / 127.0f) - live_val[k]) * 0.12f;
             v = live_val[k];
         } else {

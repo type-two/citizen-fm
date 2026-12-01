@@ -41,6 +41,8 @@ tools/citizen.py make poster.psd --preview p.png # only make the .czn, and a pic
 tools/citizen.py send clip.mp4 --slit 0.3        # a video: the line three tenths down each frame, through time
 tools/citizen.py live clip.mp4                   # a looped video plays it live
 tools/citizen.py live syphon:VDMX --fps 20       # a Syphon source plays it live
+tools/citizen.py live screen:pick --pen          # a canvas on the screen plays as it is painted; the pen is the playhead
+tools/citizen.py live pen                        # the pen or mouse alone moves the four curves (firmware 0.2)
 tools/citizen.py bridge --to Digitone            # MAC link: pass the FM-1's MIDI on, and the clock back
 tools/citizen.py ports
 tools/citizen.py demo tests/art/demo.psd         # a small Photoshop file to try
@@ -58,7 +60,7 @@ tools/fake_fm1.py 20                             # a stand-in FM-1 on a virtual 
 | `app.c`, `app.h` | The panel, the screen, the SysEx receiver, SAVE, the two links. |
 | `tools/citizen.py` | Photoshop file or video to artwork, sender, live sender (file or Syphon), bridge. |
 | `tools/fake_fm1.py` | A stand-in for the firmware's side of the SysEx, for trying the sender. |
-| `tests/` | Simulator scripts: `basic`, `art` (arrival, theme, scale, SAVE), `curves`, `alone` (USB host), `live`, `attitude` (the other names). `tests/art/demo.frames` is the demo Photoshop file as SysEx, `tests/art/live.frames` 24 live frames of the demo video. |
+| `tests/` | Simulator scripts: `basic`, `art` (arrival, theme, scale, SAVE), `curves`, `alone` (USB host), `live`, `pen`, `attitude` (the other names). `tests/art/demo.frames` is the demo Photoshop file as SysEx, `tests/art/live.frames` 24 live frames of the demo video. |
 
 ## Tried, and not
 

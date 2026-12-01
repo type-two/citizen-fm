@@ -90,6 +90,7 @@ uint32_t cz_beats(uint32_t len);                   /* a curve's length in beats 
  * which take the place of the drawn curves while it lasts. cz_live_stop goes back to the artwork the same way. */
 void cz_live_wave(const int16_t *w, const uint8_t *heights);   /* 256 samples; four heights, 0 .. 127 */
 void cz_live_stop(void);
+void cz_live_values(const uint8_t *heights, int on);   /* the four heights alone, no wave (a pen): on 0 ends it */
 extern int16_t cz_live[2][CZ_WLEN];      /* the wave it comes from and the wave it goes to (the screen draws [1]) */
 void cz_hold(int on);                              /* 1: the interrupt leaves the artwork alone and is silent */
 uint32_t cz_sum(const uint8_t *p, uint32_t n);     /* a checksum for what is kept in flash and what is sent */
