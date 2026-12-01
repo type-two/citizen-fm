@@ -1,0 +1,65 @@
+# ALONE: the USB port plays host to one MIDI machine, with no computer.
+wait 600
+expect link_now 0
+expect usbh 0
+tap FX
+expect link 1
+expect link_now 1
+wait 100
+expect usbh 1
+usbh plug DIGITONE
+wait 800
+expect usbh 2
+text msg1 FOUND
+text msg2 DIGITONE
+shot alone.png
+# the keys to both: here and on the machine
+tap ENV
+tap ENV
+expect keys 2
+key 7 down
+wait 60
+expect voices 1
+expect_out USBH 90 3C 64
+key 7 up
+wait 60
+expect_out USBH 80 3C 00
+wait 2500
+# the machine plays CITIZEN
+usbh midi 90 40 64
+wait 60
+expect voices 1
+usbh midi 80 40 00
+wait 2500
+expect voices 0
+# the curves go to it, and its clock leads
+tap PLAY
+wait 400
+expect_out USBH B0 4A 08
+expect usbh_out >8
+usbh clock 24 20
+expect ext 1
+tap PLAY
+# it is pulled out
+usbh unplug
+wait 300
+text msg1 MACHINE
+expect usbh 1
+# ALONE is kept; but a computer that is there at power on keeps the port
+tap SAVE
+wait 400
+reboot
+wait 2000
+expect link 1
+expect link_now 0
+expect usbh 0
+usb unplug
+reboot
+wait 2000
+expect link_now 1
+expect usbh 1
+tap FX
+expect link 0
+expect link_now 0
+wait 100
+expect usbh 0

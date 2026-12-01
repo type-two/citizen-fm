@@ -1,0 +1,23 @@
+# The template's build settings (tools/build.py)
+name = "citizen"                # APP_NAME is in app.h; this names the build's files
+id_prefix = "FM-1_40"          # package identity (each firmware its own): dev FM-1_1100, releases FM-1_11XXYYZZ
+usb_manufacturer = "monster"
+usb_product = "FM-3000 Citizen"
+o2 = ["citizen.c"]
+usb_host = true                # ALONE: the USB port plays host to one MIDI machine (plat_usb_host)
+words = "words.tsv"
+ble = true                     # build.sh passes --no-ble; left true so the package keeps the -usb name tools/emu.sh looks for
+ble_central = false            # and the FM-1 connects to Bluetooth MIDI devices too
+companion = false              # the companion services: the saved settings as a file for a page (app.h APP_FILE_OBJS)
+# the site (tools/make_site.py, tools/publish_site.sh)
+tagline = "a synth made from a design file"
+repo = "https://github.com/type-two/citizen-fm"
+licence = "Apache-2.0"
+credits = "Made by Monster Robot Soft (Apache-2.0), on fm1-base by Charles Vestal (MPL-2.0)."
+# firmware.json, for firmware hubs (docs/FIRMWARE-JSON.md): the build writes it from these and the keys above
+author = "Monster Robot Soft"
+description = "A wavetable synth and modulation source made from artwork. A Mac tool reads a Photoshop file and sends the FM-1 its picture as 64 waves, its drawn lines as four tempo-synced curves, and its colours as a scale and a screen theme. The curves go out as MIDI controllers to other machines, through the Mac or straight down a USB cable."
+tags = ["synth", "experimental"]    # from the list in docs/FIRMWARE-JSON.md; the build refuses another
+install = "https://type-two.github.io/citizen-fm/install/"
+site = "https://type-two.github.io/citizen-fm/"
+screenshot = "docs/img/screen.png"   # for the hubs' cards: a square PNG, at least 240 x 240, in your repository

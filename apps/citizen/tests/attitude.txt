@@ -1,0 +1,80 @@
+# ATTITUDE: on as it comes, the knobs go by other names. Only the words change.
+wait 600
+expect attitude 1
+expect dirty 0
+spin PRESET 5
+expect scan 300
+text msg1 OPINION
+text msg2 30.0 %
+spin ALGO 1
+expect bpm 121
+text msg1 DEADLINE
+spin K1 1
+expect detune 32
+text msg1 DISDAIN
+spin K2 -10
+expect cutoff 80
+text msg1 GATEKEEP
+spin K3 1
+expect reso 22
+text msg1 ECHOCHAMBER
+spin K4 1
+expect level 72
+text msg1 SWAGGER
+shot attitude.png
+spin SELECT 1
+spin K1 1
+expect attack 22
+text msg1 HATE
+spin K2 1
+expect release 62
+text msg1 GRUDGE
+spin K3 1
+text msg1 CHANNEL
+# a curve: what it judges, and how much of a snob it is about it
+spin SELECT 1
+expect to1 1
+spin K1 -1
+text msg1 JUDGE
+text msg2 OFF
+spin K1 1
+text msg2 OPINION
+spin K1 1
+text msg2 GATEKEEP
+spin K1 1
+text msg2 PITCH
+spin K1 1
+text msg2 SWAGGER
+expect to1 4
+spin K3 -5
+expect depth1 50
+text msg1 SNOB
+text msg2 50
+wait 1500
+shot attitude-curve.png
+tap SEL
+expect lock 1
+text msg1 TASTE
+text msg2 ON
+tap SEL
+tap GLO
+expect hold 1
+text msg1 DWELL ON IT
+tap GLO
+# off: the plain names, and it is kept
+tap SEQ
+expect attitude 0
+text msg1 ATTITUDE
+text msg2 OFF
+spin PRESET 1
+text msg1 SCAN
+spin K3 1
+text msg1 DEPTH
+tap SAVE
+wait 300
+reboot
+wait 600
+expect attitude 0
+tap SEQ
+expect attitude 1
+text msg2 ON

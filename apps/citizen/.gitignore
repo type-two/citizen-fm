@@ -1,0 +1,4 @@
+build/
+web/words/
+tests/art/demo.psd
+*.czn

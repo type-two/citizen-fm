@@ -1,0 +1,205 @@
+# The pictures in docs/img, one for every screen and action the guide (docs/MANUAL.md) shows.
+# ./build.sh citizen host, then from the repository's top:
+#   apps/citizen/build/host/citizen_host apps/citizen/tests/screens.txt apps/citizen/docs/img
+# then tools/shrink.py citizen and tools/guide.py citizen.
+# The video pictures need build/clip.frames, which is not kept in the repository. From apps/citizen:
+#   tools/citizen.py demo build/clip.mp4 && tools/citizen.py make build/clip.mp4 -o build/clip.czn
+#   tools/citizen.py frames build/clip.czn > build/clip.frames
+# It is not one of the checks (build.sh leaves screens.txt out): it only draws.
+wait 600
+# (the guide uses the plain names: ATTITUDE off, but for its own two pictures)
+tap SEQ
+wait 1600
+shot built-in.png
+# artwork on its way
+sysex F0 7D 43 5A 01 04 34 34 F7
+wait 60
+shot arriving.png
+frames apps/citizen/tests/art/demo.frames
+wait 100
+shot arrived.png
+wait 1500
+shot at-rest.png
+# a chord
+key 7 down 100
+key 11 down 100
+key 14 down 100
+wait 500
+shot screen.png
+key 7 up
+key 11 up
+key 14 up
+wait 2500
+# the foot of the picture
+spin PRESET 60
+wait 1500
+key 7 down 100
+wait 300
+shot scan-low.png
+key 7 up
+wait 2500
+spin PRESET -60
+# pages
+spin SELECT 1
+wait 1500
+shot page-play.png
+spin SELECT 1
+wait 1500
+shot curve-1.png
+spin SELECT 2
+wait 1500
+shot curve-stand-in.png
+spin SELECT -2
+wait 1500
+# the curves going
+tap PLAY
+wait 2600
+shot going.png
+tap PLAY
+wait 1500
+spin SELECT -2
+# scale lock
+tap SEL
+wait 60
+shot scale-lock.png
+wait 1500
+tap SEL
+wait 1500
+# a video as the artwork: time runs down the picture
+frames apps/citizen/build/clip.frames
+wait 1600
+key 7 down 100
+wait 400
+shot video-art.png
+key 7 up
+wait 2500
+spin SELECT 3
+wait 1500
+shot video-curve.png
+spin SELECT -3
+wait 1500
+# live: a moving picture a wave at a time
+key 7 down 100
+wait 200
+frames apps/citizen/tests/art/live.frames 0 2
+wait 66
+frames apps/citizen/tests/art/live.frames 2 2
+wait 66
+frames apps/citizen/tests/art/live.frames 4 2
+wait 66
+frames apps/citizen/tests/art/live.frames 6 2
+wait 66
+frames apps/citizen/tests/art/live.frames 8 2
+wait 66
+frames apps/citizen/tests/art/live.frames 10 2
+wait 66
+frames apps/citizen/tests/art/live.frames 12 2
+wait 66
+frames apps/citizen/tests/art/live.frames 14 2
+wait 66
+frames apps/citizen/tests/art/live.frames 16 2
+wait 66
+frames apps/citizen/tests/art/live.frames 18 2
+wait 66
+frames apps/citizen/tests/art/live.frames 20 2
+wait 66
+frames apps/citizen/tests/art/live.frames 22 2
+wait 66
+frames apps/citizen/tests/art/live.frames 24 2
+wait 66
+frames apps/citizen/tests/art/live.frames 26 2
+wait 66
+frames apps/citizen/tests/art/live.frames 28 2
+wait 66
+frames apps/citizen/tests/art/live.frames 30 2
+wait 66
+frames apps/citizen/tests/art/live.frames 32 2
+wait 66
+frames apps/citizen/tests/art/live.frames 34 2
+wait 66
+frames apps/citizen/tests/art/live.frames 36 2
+wait 66
+frames apps/citizen/tests/art/live.frames 38 2
+wait 66
+frames apps/citizen/tests/art/live.frames 40 2
+wait 66
+frames apps/citizen/tests/art/live.frames 42 2
+wait 66
+frames apps/citizen/tests/art/live.frames 44 2
+wait 66
+frames apps/citizen/tests/art/live.frames 46 2
+wait 66
+shot live.png
+key 7 up
+wait 2000
+shot live-ended.png
+wait 2500
+frames apps/citizen/tests/art/demo.frames
+wait 1600
+# SAVE
+tap SAVE
+wait 120
+shot saving.png
+wait 1500
+# every page, under the plain names
+spin SELECT -9
+wait 1500
+shot p-sound.png
+spin SELECT 1
+wait 1500
+shot p-play.png
+spin SELECT 1
+wait 1500
+shot p-curve1.png
+spin SELECT 1
+wait 1500
+shot p-curve2.png
+spin SELECT 1
+wait 1500
+shot p-curve3.png
+spin SELECT 1
+wait 1500
+shot p-curve4.png
+spin SELECT -9
+wait 1500
+# every page, with ATTITUDE
+tap SEQ
+spin SELECT -9
+wait 1500
+shot a-sound.png
+spin SELECT 1
+wait 1500
+shot a-play.png
+spin SELECT 1
+wait 1500
+shot a-curve1.png
+spin SELECT 1
+wait 1500
+shot a-curve2.png
+spin SELECT 1
+wait 1500
+shot a-curve3.png
+spin SELECT 1
+wait 1500
+shot a-curve4.png
+spin SELECT -9
+wait 1500
+tap SEQ
+wait 1500
+# ATTITUDE: the same screens under the other names
+tap SEQ
+wait 1500
+shot attitude.png
+spin SELECT 2
+wait 1500
+shot attitude-curve.png
+spin SELECT -2
+tap SEQ
+wait 1500
+# ALONE
+tap FX
+wait 200
+shot alone-looking.png
+usbh plug DIGITONE
+wait 800
+shot alone-found.png

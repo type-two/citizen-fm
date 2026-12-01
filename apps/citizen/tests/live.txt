@@ -1,0 +1,77 @@
+# LIVE: a moving picture plays it a wave at a time (tests/art/live.frames: tools/citizen.py liveframes made them from
+# its demo video; a wave frame and a picture-line frame for each of 24 video frames).
+wait 600
+expect live 0
+expect live_on 0
+# a held note on the artwork, then the live waves take over without the note stopping
+midi 90 3C 64
+wait 300
+expect voices 1
+usb_rec live_before.wav
+wait 500
+usb_recstop
+sysex_out
+frames apps/citizen/tests/art/live.frames 0 2
+wait 20
+expect live_on 1
+expect live 1
+expect live_waves 1
+expect live_lines 1
+expect sx_status 0
+text msg1 LIVE
+# its answer carries the scan: 250 of 1000 is 01 7A
+expect_sysex F0 7D 43 5A 7F 05 00 01 7A F7
+wait 46
+frames apps/citizen/tests/art/live.frames 2 2
+wait 66
+frames apps/citizen/tests/art/live.frames 4 2
+wait 66
+frames apps/citizen/tests/art/live.frames 6 2
+wait 66
+expect voices 1
+expect live_waves 4
+expect live_lines 4
+shot live.png
+usb_rec live_during.wav
+frames apps/citizen/tests/art/live.frames 8 2
+wait 66
+frames apps/citizen/tests/art/live.frames 10 2
+wait 66
+frames apps/citizen/tests/art/live.frames 12 2
+wait 66
+frames apps/citizen/tests/art/live.frames 14 2
+wait 66
+frames apps/citizen/tests/art/live.frames 16 2
+wait 66
+frames apps/citizen/tests/art/live.frames 18 2
+wait 66
+frames apps/citizen/tests/art/live.frames 20 2
+wait 66
+frames apps/citizen/tests/art/live.frames 22 2
+wait 66
+usb_recstop
+expect live_waves 12
+expect live 1
+# the video's own measures stand in for the curves: its first curve (brightness) is not the ramp's 0
+expect value1 >20
+# the scan it answers with is the knob's and the first curve's together (brightness, 60 deep, into the scan)
+expect scan_now >300
+# nothing more comes: after a second and a half it is the artwork again, the note still held
+wait 1700
+expect live_on 0
+expect live 0
+text msg1 LIVE
+text msg2 ENDED
+expect voices 1
+usb_rec live_after.wav
+wait 500
+usb_recstop
+midi 80 3C 00
+wait 2500
+expect voices 0
+# a wave of the wrong size is refused; a picture line with no live going is ignored
+sysex F0 7D 43 5A 05 00 01 02 03 F7
+expect sx_status 1
+expect live_on 0
+frames apps/citizen/tests/art/live.frames 1 1
+expect live_lines 12

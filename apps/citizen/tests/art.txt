@@ -1,0 +1,125 @@
+# The artwork arrives over SysEx (tests/art/demo.frames: tools/citizen.py made them from the demo Photoshop file),
+# plays, themes the screen, sets the scale, and is kept by SAVE.
+wait 600
+expect builtin 1
+# who is there: 162 pieces wanted
+sysex F0 7D 43 5A 04 F7
+expect_sysex F0 7D 43 5A 7F 04 00 01 22 F7
+# a begin of the wrong size, and a piece nobody began, are refused
+sysex F0 7D 43 5A 01 00 00 10 F7
+expect sx_status 1
+sysex F0 7D 43 5A 02 00 05 00 F7
+expect sx_status 2
+expect arriving 0
+# a begin and then silence: given up after three seconds, the built-in artwork still playing
+sysex F0 7D 43 5A 01 04 34 34 F7
+expect sx_status 0
+expect arriving 1
+wait 3300
+expect arriving 0
+text msg2 CUT SHORT
+expect builtin 1
+# all of it
+frames apps/citizen/tests/art/demo.frames
+wait 100
+expect sx_status 0
+expect arriving 0
+expect builtin 0
+text art DEMO
+text msg1 ARTWORK
+text msg2 DEMO
+expect art_sum 5254669
+expect art_scale 2451
+expect art_colours 8
+expect art_curves 2
+expect theme 51592
+expect dirty 1
+shot artwork.png
+usb_rec art000.wav
+midi 90 30 64
+wait 800
+midi 80 30 00
+wait 400
+usb_recstop
+spin PRESET 75
+expect scan 1000
+usb_rec art100.wav
+midi 90 30 64
+wait 800
+midi 80 30 00
+wait 400
+usb_recstop
+# its curves: the first drawn layer, and a stand-in where the file had none
+spin SELECT 2
+wait 1500
+shot curve1.png
+spin SELECT 2
+wait 1500
+shot curve3.png
+spin SELECT -4
+# the scale lock: C C# E G G# B. D goes down to C#, F down to E, A down to G#; C stays
+tap SEL
+expect lock 1
+tap ENV
+tap ENV
+expect keys 2
+out
+key 9 down
+wait 60
+expect_out USB 90 3D 64
+key 9 up
+key 12 down
+wait 60
+expect_out USB 90 40 64
+key 12 up
+key 16 down
+wait 60
+expect_out USB 90 44 64
+key 16 up
+key 7 down
+wait 60
+expect_out USB 90 3C 64
+key 7 up
+wait 60
+expect_out USB 80 3C 00
+tap SEL
+expect lock 0
+# without SAVE a reboot forgets it; with SAVE it comes back, theme and all
+reboot
+wait 600
+expect builtin 1
+frames apps/citizen/tests/art/demo.frames
+wait 100
+expect builtin 0
+tap SAVE
+expect saving 1
+wait 700
+expect saving 0
+expect dirty 0
+text msg1 SAVED
+reboot
+wait 600
+expect builtin 0
+text art DEMO
+expect art_sum 5254669
+expect theme 51592
+# no artwork arrives while a SAVE is going
+tap SEL
+tap SAVE
+sysex F0 7D 43 5A 01 04 34 34 F7
+expect sx_status 5
+wait 700
+expect saving 0
+# HOME held: the built-in artwork and the screen's own colours again
+press HOME
+wait 1100
+release HOME
+text msg1 BUILT IN
+expect builtin 1
+expect art_colours 0
+tap SAVE
+wait 300
+reboot
+wait 600
+expect builtin 1
+expect lock 1

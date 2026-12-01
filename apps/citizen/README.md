@@ -1,0 +1,71 @@
+# CITIZEN (apps/citizen)
+
+A firmware for the M-VAVE FM-1: a wavetable synth and modulation source made from a design file.
+`docs/guide.html` is the illustrated guide; `PROTOCOL.md` is how the artwork reaches the FM-1.
+
+![A chord held over a piece of artwork](docs/img/screen.png)
+
+- The picture becomes 64 waves, one for each band from top to bottom. SCAN picks the band.
+- Layers named `curve 1` to `curve 4` become tempo-synced shapes: inside (scan, cutoff, pitch, level) and out as
+  MIDI controllers.
+- The colours become a scale for the keys and the two colours of the screen's text.
+- A video file becomes artwork too: 64 moments of it are the waves, so SCAN moves through its time, and its
+  brightness, motion, warmth and centre of light over its length are the four curves.
+- LIVE: a moving picture (a video file, or any Syphon source such as VDMX or ProjectMilkSyphon) plays it frame
+  by frame. The row the FM-1's scan points at is the wave; the frame's four measures stand in for the curves.
+- ATTITUDE (SEQ, on as it comes): the same controls under other names, OPINION for SCAN, GATEKEEP for CUTOFF,
+  SNOB for a curve's DEPTH and so on (`ATT` in `app.c`). Only the words change.
+- Two links: MAC (a computer on the USB port; artwork is sent this way) and ALONE (the FM-1 hosts one USB MIDI
+  machine, no computer).
+
+## Checks
+
+```sh
+./build.sh citizen            # the package for the FM-1: apps/citizen/build/citizen-usb.fwsc
+./build.sh citizen host       # the Mac simulator and its checks (tests/*.txt)
+tools/emu.sh citizen          # the package in the chip emulator, both flash chips
+uv run apps/citizen/tools/check_audio.py    # measures what the checks recorded
+```
+
+Its identity is `FM-1_40`.
+
+## The Mac tool
+
+`apps/citizen/tools/citizen.py` (run by `uv`, which fetches what it needs), from the folder it is in:
+
+```sh
+tools/citizen.py send poster.psd                 # read it, send it to the FM-1
+tools/citizen.py send poster.psd --as spectrum   # bands as harmonics, not wave shapes
+tools/citizen.py send poster.af                  # an Affinity file: its picture, from the preview inside it
+tools/citizen.py make poster.psd --preview p.png # only make the .czn, and a picture of what the screen will show
+tools/citizen.py send clip.mp4 --slit 0.3        # a video: the line three tenths down each frame, through time
+tools/citizen.py live clip.mp4                   # a looped video plays it live
+tools/citizen.py live syphon:VDMX --fps 20       # a Syphon source plays it live
+tools/citizen.py bridge --to Digitone            # MAC link: pass the FM-1's MIDI on, and the clock back
+tools/citizen.py ports
+tools/citizen.py demo tests/art/demo.psd         # a small Photoshop file to try
+tools/citizen.py demo build/clip.mp4             # a three-second video to try
+tools/citizen.py frames art.czn                  # the SysEx as hex lines, for the simulator's "frames"
+tools/citizen.py liveframes clip.mp4 24          # 24 live frames as hex lines
+tools/fake_fm1.py 20                             # a stand-in FM-1 on a virtual MIDI port, to try the sender with no synth
+```
+
+## Files
+
+| File | What |
+|---|---|
+| `citizen.c`, `citizen.h` | The engine: eight voices of two oscillators over the table, the curves, the filter. Its own `-O2` unit, all in the audio interrupt. |
+| `app.c`, `app.h` | The panel, the screen, the SysEx receiver, SAVE, the two links. |
+| `tools/citizen.py` | Photoshop file or video to artwork, sender, live sender (file or Syphon), bridge. |
+| `tools/fake_fm1.py` | A stand-in for the firmware's side of the SysEx, for trying the sender. |
+| `tests/` | Simulator scripts: `basic`, `art` (arrival, theme, scale, SAVE), `curves`, `alone` (USB host), `live`, `attitude` (the other names). `tests/art/demo.frames` is the demo Photoshop file as SysEx, `tests/art/live.frames` 24 live frames of the demo video. |
+
+## Tried, and not
+
+On an FM-1 since 2026-12-01 (installed over PARROT with `base/tools/fm1_install.py`). From the Mac: artwork
+arrives whole in 1.1 s; notes play in tune with no clipping (its USB audio recorded); the mod wheel scans; live
+video runs at 25 frames a second, every frame answered, with no clicks on a held note; controllers go out after a
+MIDI Start. In fm1-emu an eight-note chord used 15 % of the processor.
+
+Not tried: a file saved by Photoshop itself or exported from Affinity (pen-path curves especially), ALONE with a
+real machine, live from a real Syphon program, SAVE and a power cycle on the real unit.

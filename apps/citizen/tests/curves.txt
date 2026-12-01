@@ -1,0 +1,71 @@
+# The curves in time: inside (the scan) and out as controllers, by its own tempo and by another machine's clock.
+wait 600
+out
+tap PLAY
+expect running 1
+text msg1 CURVES
+text msg2 GO
+wait 60
+# the built-in second curve is a triangle, out on controller 74: it climbs a step at a time
+expect_out USB B0 4A 08
+wait 1000
+# 120 a minute: a bar is two seconds, so the second curve is half way up its bar and near its top
+expect phase2 >480
+expect phase2 <620
+expect value2 >100
+expect cc_out >40
+# the first curve is a ramp over four bars, 60 deep into the scan
+expect phase1 >110
+expect phase1 <160
+expect scan_now >300
+expect scan_now <360
+shot going.png
+tap PLAY
+expect running 0
+text msg2 STOP
+wait 300
+expect phase2 >480
+expect phase2 <640
+# RETRIG: the first key of a phrase starts them again
+tap ARP
+expect retrig 1
+tap PLAY
+wait 700
+midi 90 3C 64
+wait 30
+expect phase2 <40
+midi 90 40 64
+wait 300
+expect phase2 >100
+midi 80 3C 00
+midi 80 40 00
+tap ARP
+tap PLAY
+expect running 0
+# the channel
+spin SELECT 1
+spin K3 9
+expect chan 10
+# another machine's clock: Start puts them at the top (the triangle at 0, out on the channel set), and 24 clocks are
+# one beat of the four in the bar
+out
+midi FA 00 00
+wait 30
+expect running 1
+expect_out USB B9 4A 00
+midi FA 00 00
+wait 10
+clock 24 20
+expect ext 1
+expect phase2 >240
+expect phase2 <262
+clock 48 20
+expect phase2 >740
+expect phase2 <762
+expect ext_bpm >118
+expect ext_bpm <132
+midi FC 00 00
+wait 10
+expect running 0
+wait 700
+expect ext 0

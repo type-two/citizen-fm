@@ -1,0 +1,223 @@
+# CITIZEN in the host simulator: the panel, the built-in artwork, the keys. ./build.sh citizen host runs every file
+# here but screens.txt (tools/check_audio.py measures what these recorded).
+wait 600
+shot boot.png
+expect builtin 1
+text art BUILT IN
+expect art_scale 4095
+expect art_colours 0
+expect page 0
+expect link 0
+expect link_now 0
+expect scan 250
+expect bpm 120
+expect running 0
+expect dirty 0
+expect voices 0
+# (these checks read the plain names: ATTITUDE off; tests/attitude.txt has the others)
+expect attitude 1
+tap SEQ
+expect attitude 0
+text msg1 ATTITUDE
+text msg2 OFF
+# a key: a voice, and nothing out over MIDI while the keys are SELF
+key 7 down
+wait 300
+expect voices 1
+expect midi_out 0
+usb_rec root.wav
+wait 1000
+usb_recstop
+key 7 up
+wait 2500
+expect voices 0
+# an octave up over MIDI in; the mod wheel is the scan
+usb_rec octave.wav
+midi 90 48 64
+wait 1000
+usb_recstop
+expect voices 1
+midi 80 48 00
+wait 2500
+expect voices 0
+midi B0 01 7F
+wait 20
+expect scan 1000
+midi B0 01 00
+wait 20
+expect scan 0
+# the top of the picture and its foot sound different
+usb_rec scan000.wav
+midi 90 30 64
+wait 800
+midi 80 30 00
+wait 400
+usb_recstop
+spin PRESET 100
+expect scan 1000
+text msg1 SCAN
+text msg2 100.0 %
+usb_rec scan100.wav
+midi 90 30 64
+wait 800
+midi 80 30 00
+wait 400
+usb_recstop
+spin PRESET -75
+expect scan 250
+# the knobs that are always there
+spin ALGO 15
+expect bpm 135
+spin ALGO -300
+expect bpm 40
+spin ALGO 500
+expect bpm 240
+spin ALGO -120
+expect bpm 120
+# page SOUND
+spin K1 10
+expect detune 50
+spin K2 -20
+expect cutoff 60
+spin K3 15
+expect reso 50
+spin K4 -10
+expect level 50
+spin K2 20
+spin K4 10
+# page PLAY
+spin SELECT 1
+expect page 1
+text page PLAY
+spin K1 5
+expect attack 30
+spin K2 -5
+expect release 50
+spin K3 9
+expect chan 10
+text msg1 CHANNEL
+text msg2 10
+spin K3 -20
+expect chan 1
+spin K4 2
+expect keys 2
+text msg2 BOTH
+spin K4 -9
+expect keys 0
+# a curve's page
+spin SELECT 1
+expect page 2
+text page CURVE 1
+expect to1 1
+expect depth1 60
+expect len1 16
+spin K1 1
+expect to1 2
+text msg2 CUTOFF
+spin K1 -1
+spin K2 16
+expect cc1 16
+spin K2 -99
+expect cc1 0
+text msg2 OFF
+spin K3 20
+expect depth1 100
+spin K3 -20
+spin K4 1
+expect len1 32
+text msg2 8 BARS
+spin K4 -9
+expect len1 1
+text msg2 1 BEAT
+spin K4 4
+expect len1 16
+tap EDIT
+expect page 3
+expect cc2 74
+tap EDIT
+tap EDIT
+expect page 5
+text page CURVE 4
+tap EDIT
+expect page 0
+# the switches
+tap SEL
+expect lock 1
+tap SEL
+expect lock 0
+tap ARP
+expect retrig 1
+tap ARP
+expect retrig 0
+tap ENV
+expect keys 1
+text msg2 OUT
+# keys OUT: the note goes out on the channel, and nothing sounds here
+out
+key 7 down
+wait 100
+expect voices 0
+expect_out USB 90 3C 64
+key 7 up
+wait 50
+expect_out USB 80 3C 00
+tap ENV
+tap ENV
+expect keys 0
+# the octave
+tap OCT+
+expect octave 1
+tap OCT-
+tap OCT-
+expect octave -1
+tap OCT+
+expect octave 0
+# hold
+tap GLO
+expect hold 1
+tapkey 7
+tapkey 11
+wait 300
+expect voices 2
+tapkey 7
+wait 2500
+expect voices 1
+tap GLO
+wait 2500
+expect voices 0
+# eight keys, then a ninth takes the oldest
+key 0 down
+key 2 down
+key 4 down
+key 7 down
+key 9 down
+key 11 down
+key 14 down
+key 16 down
+wait 300
+expect voices 8
+shot chord.png
+usb_rec chord.wav
+wait 600
+usb_recstop
+key 19 down
+wait 100
+expect voices 8
+key 0 up
+key 2 up
+key 4 up
+key 7 up
+key 9 up
+key 11 up
+key 14 up
+key 16 up
+key 19 up
+wait 2500
+expect voices 0
+# HOME alone says what holding it does
+tap HOME
+text msg1 HOLD HOME FOR
+press HOME
+wait 1100
+release HOME
+text msg1 ALREADY

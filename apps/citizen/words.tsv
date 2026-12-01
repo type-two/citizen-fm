@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# The words for a screen reader (fm1-reader): the text on the screen <TAB> what to say.
+# url: https://charlesvestal.github.io/fm1-base/words/
+CITIZEN	citizen
+RESO	resonance
+CC OUT	controller out
+RETRIG	retrigger
+MAC	mac
+ECHOCHMBR	echo chamber
+ECHOCHAMBER	echo chamber
+DWELL	dwell on it
