@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>citizen: CITIZEN user guide</title>
+<meta name="description" content="CITIZEN user guide for citizen, a firmware for the M-VAVE FM-1.">
+<style>
+/* paper and ink: warm white paper, ink-blue type, vermilion for what is played, mustard for asides; a shade of the
+   paper for code and callouts (CTL-1's; a firmware may restyle its site) */
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;                                 /* the vermilion as text: 4.5:1 on the paper */
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+.page > .site { max-width: 46rem; margin-inline: auto; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+:focus-visible { outline: 3px solid var(--hot-ink); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 1; }
+.skip:focus { top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+td:first-child { white-space: nowrap; }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.site nav a[aria-current] { text-decoration: none; color: var(--hot-ink); }
+a.home { color: inherit; text-decoration: none; }
+a.home:hover { background: none; color: var(--hot-ink); }
+main > a.home { display: inline-block; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+details { background: var(--sheet); border-radius: 6px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img { width: 300px; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="page">
+<main id="content" tabindex="-1">
+<a class="home" href="../">citizen</a>
+<h1>CITIZEN user guide</h1>
+<p>CITIZEN turns the M-VAVE FM-1 into a synth made from a design file. A small program on the Mac reads a Photoshop file and sends the FM-1 three things: the picture becomes the sound, lines you draw become slow movements, and the colours become a scale and the colours of the screen.</p>
+<p>It does the same with video. A video file becomes artwork whose picture runs through the clip's time, and a moving picture from another program on the Mac can play the FM-1 live, frame by frame.</p>
+<div class="figs"><figure class="shot"><img src="img/screen.png" alt="The screen with a chord held over a piece of artwork" loading="lazy"><figcaption>A chord held over the artwork</figcaption></figure></div>
+<p>Every picture in this guide was drawn by the firmware running in a simulator on a Mac. The pictures show the screen only. The lights on the keys and buttons are described in words.</p>
+<h2 id="what-a-file-becomes">What a file becomes</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table: What a file becomes (In the file, On the FM-1)"><table><thead><tr><th>In the file</th><th>On the FM-1</th></tr></thead><tbody><tr><td>The picture</td><td>64 sounds, one for each band of the picture from top to bottom. SCAN chooses the band.</td></tr><tr><td>A layer named <code>curve 1</code> to <code>curve 4</code></td><td>A shape that plays in time with the tempo. It can move the sound, and it can go out as a MIDI controller to another machine.</td></tr><tr><td>The colours</td><td>A scale (each colour's hue is a note), and the two colours the screen's text is drawn in.</td></tr></tbody></table></div>
+<h2 id="play-it-straight-away">Play it straight away</h2>
+<p>Before any file is sent, CITIZEN has artwork of its own, so it plays out of the box.</p>
+<div class="figs"><figure class="shot"><img src="img/built-in.png" alt="The built-in artwork" loading="lazy"><figcaption>The built-in artwork</figcaption></figure></div>
+<ol><li>Hold a key.</li><li>Turn PRESET. The white line moves down the picture and the sound changes with it.</li><li>Press PLAY. The first curve starts moving the line by itself.</li></ol>
+<h2 id="attitude">ATTITUDE</h2>
+<p>As it comes, CITIZEN calls some of its controls by other names. Nothing but the words changes. <strong>SEQ</strong> switches ATTITUDE off and on (lit means on), and SAVE keeps the choice.</p>
+<div class="figs"><figure class="shot"><img src="img/attitude.png" alt="The screen with ATTITUDE on" loading="lazy"><figcaption>ATTITUDE on: the same screen, other names</figcaption></figure></div>
+<div class="table" tabindex="0" role="region" aria-label="Table: ATTITUDE (Plain name, With ATTITUDE on)"><table><thead><tr><th>Plain name</th><th>With ATTITUDE on</th></tr></thead><tbody><tr><td>SCAN</td><td>OPINION</td></tr><tr><td>TEMPO</td><td>DEADLINE</td></tr><tr><td>DETUNE</td><td>DISDAIN</td></tr><tr><td>CUTOFF</td><td>GATEKEEP</td></tr><tr><td>RESONANCE</td><td>ECHOCHAMBER</td></tr><tr><td>LEVEL</td><td>SWAGGER</td></tr><tr><td>ATTACK</td><td>HATE</td></tr><tr><td>RELEASE</td><td>GRUDGE</td></tr><tr><td>A curve's TO</td><td>JUDGE</td></tr><tr><td>A curve's DEPTH</td><td>SNOB</td></tr><tr><td>SCALE</td><td>TASTE</td></tr><tr><td>HOLD</td><td>DWELL ON IT</td></tr></tbody></table></div>
+<p>So a curve JUDGES something (your OPINION, the GATEKEEP, your SWAGGER) and SNOB is how much.</p>
+<div class="figs"><figure class="shot"><img src="img/attitude-curve.png" alt="A curve&#x27;s page with ATTITUDE on" loading="lazy"><figcaption>A curve judging OPINION, with SNOB at 60</figcaption></figure></div>
+<p>The rest of this guide uses the plain names, and its pictures were taken with ATTITUDE off.</p>
+<h2 id="sending-your-own-file">Sending your own file</h2>
+<p>On the Mac, in Terminal:</p>
+<pre tabindex="0" role="region" aria-label="Command: Sending your own file"><code>citizen send poster.psd</code></pre>
+<p>The FM-1 must be plugged into the Mac by USB with LINK on MAC (the FX button, unlit). The screen shows the artwork arriving. It takes about a second.</p>
+<p>The Mac may list the FM-1's MIDI port under the name of a firmware it ran before. That does not matter: <code>citizen</code> finds the FM-1 by asking each port who is there.</p>
+<div class="figs"><figure class="shot"><img src="img/arriving.png" alt="The artwork arriving" loading="lazy"><figcaption>Artwork arriving</figcaption></figure><figure class="shot"><img src="img/arrived.png" alt="The artwork has arrived" loading="lazy"><figcaption>The artwork has arrived: the screen takes its colours</figcaption></figure></div>
+<p>Press <strong>SAVE</strong> to keep it. Without SAVE it is gone when the power goes off.</p>
+<div class="figs"><figure class="shot"><img src="img/saving.png" alt="Saving" loading="lazy"><figcaption>SAVE</figcaption></figure></div>
+<h3 id="preparing-the-file">Preparing the file</h3>
+<ul><li><strong>Shape.</strong> The screen shows a strip three times as wide as it is tall. A canvas of that shape, such as 2400 x 800, is shown whole. Any other shape is cropped from the middle. <code>citizen send poster.psd --fit contain</code> shows all of it instead, with black bars.</li><li><strong>The sound.</strong> Each band of the picture, read from left to right, is the shape of one wave: bright is up, dark is down. Smooth gradients sound soft, hard edges and fine detail sound bright and buzzy. A flat band of one colour has no shape, so it plays a quiet plain tone.</li><li><strong>A different reading.</strong> <code>citizen send poster.psd --as spectrum</code> treats each band as a set of 32 harmonics, low ones at the left, and brightness as how loud each one is. It is smoother and always in tune.</li><li><strong>Curves.</strong> Add a layer and name it <code>curve 1</code>. Draw one line across it from the left edge to the right edge, with a brush or the pen tool. High on the canvas is high. Up to four, <code>curve 1</code> to <code>curve 4</code>. Curve layers do not appear in the picture.</li><li><strong>Colours.</strong> Red is C, and each step round the colour wheel is the next note: orange C#, yellow D, and so on. Greys and near-blacks add nothing. With fewer than three colours, every note is allowed.</li></ul>
+<p>Any picture file works too (<code>.png</code>, <code>.jpg</code>, <code>.tif</code>); it just has no curves of its own.</p>
+<h3 id="affinity">Affinity</h3>
+<pre tabindex="0" role="region" aria-label="Command: Affinity"><code>citizen send poster.af</code></pre>
+<p>An Affinity file (<code>.af</code>, <code>.afphoto</code>, <code>.afdesign</code>) can be sent as it is. CITIZEN reads the preview Affinity keeps inside the file, which is 512 pixels on its long side: plenty for the picture, the colours and the scale.</p>
+<p>It cannot see the layers inside an Affinity file, so curve layers do not come across this way. For curves, name the layers <code>curve 1</code> to <code>curve 4</code> as above, choose <strong>File &gt; Export</strong> in Affinity, pick <strong>PSD</strong>, and send the PSD.</p>
+<h2 id="sending-a-video-file">Sending a video file</h2>
+<pre tabindex="0" role="region" aria-label="Command: Sending a video file"><code>citizen send clip.mp4</code></pre>
+<p>Any common video works (<code>.mp4</code>, <code>.mov</code>, <code>.gif</code> and others). It becomes artwork like any other, kept by SAVE, and plays with no computer attached.</p>
+<div class="figs"><figure class="shot"><img src="img/video-art.png" alt="A video as artwork" loading="lazy"><figcaption>A video as artwork: the top of the picture is the start of the clip</figcaption></figure></div>
+<ul><li><strong>The picture is time.</strong> One line is taken across the middle of the frame at 64 moments from the start of the clip to the end, and the lines are stacked. The top of the picture is the start of the clip and the foot is the end, so SCAN moves through the clip. Something that crosses the frame shows up as a diagonal; a cut shows up as a hard edge.</li><li><strong>Which line.</strong> <code>--slit 0.2</code> takes the line a fifth of the way down the frame, <code>--slit 0.8</code> four fifths. <code>--slit all</code> averages the whole height of the frame.</li><li><strong>The curves are the clip's own movement</strong>, from its start to its end:</li></ul>
+<div class="table" tabindex="0" role="region" aria-label="Table: Sending a video file (Curve, What it follows)"><table><thead><tr><th>Curve</th><th>What it follows</th></tr></thead><tbody><tr><td>1</td><td>Brightness</td></tr><tr><td>2</td><td>Motion: how much the picture changes from one moment to the next</td></tr><tr><td>3</td><td>Warmth: red against blue</td></tr><tr><td>4</td><td>Where the light is, from the left of the frame to the right</td></tr></tbody></table></div>
+<div class="figs"><figure class="shot"><img src="img/video-curve.png" alt="The motion curve of a video" loading="lazy"><figcaption>Curve 2 of a video: its motion, with a flash half way</figcaption></figure></div>
+<p><code>citizen send</code> prints how long the clip is in beats. Set a curve's LENGTH and the TEMPO to match if you want the curves to run at the clip's own speed.</p>
+<h2 id="live-a-moving-picture-plays-it">Live: a moving picture plays it</h2>
+<pre tabindex="0" role="region" aria-label="Command: Live: a moving picture plays it"><code>citizen live clip.mp4
+citizen live syphon</code></pre>
+<p>With LINK on MAC, this plays the FM-1 from a moving picture as it runs. The first form loops a video file. The second reads the picture another program is sharing over Syphon, which is how visual programs on a Mac pass pictures to each other (VDMX, ProjectMilkSyphon, Resolume, MadMapper, TouchDesigner and others). <code>citizen live syphon:VDMX</code> picks a program by name when more than one is sharing. Ctrl-C stops it.</p>
+<div class="figs"><figure class="shot"><img src="img/live.png" alt="Live" loading="lazy"><figcaption>LIVE: the lines that have played scroll down the picture, the newest at the top</figcaption></figure></div>
+<ul><li><strong>The sound.</strong> About fifteen times a second, one line across the picture becomes the wave that is playing. The FM-1 glides from each wave to the next, so held notes change smoothly with the picture.</li><li><strong>SCAN chooses the line.</strong> The FM-1 tells the Mac where its scan is, so turning PRESET, pressing harder on a key, or a curve set to SCAN all move the line that is read up and down the moving picture. The marks at the sides of the screen show where it is.</li><li><strong>The four curves follow the picture.</strong> While live, curve 1 is the picture's brightness, curve 2 its motion, curve 3 its warmth and curve 4 where the light is. Each still goes wherever its page sends it: inside, and out as a controller once PLAY is pressed. So a cut in the video can open a filter on another machine.</li><li><strong>The screen</strong> shows the lines that have played, newest at the top.</li><li><strong>When the picture stops coming</strong>, the FM-1 goes back to its artwork after a second and a half.</li></ul>
+<div class="figs"><figure class="shot"><img src="img/live-ended.png" alt="Live ended" loading="lazy"><figcaption>The moving picture stopped: the artwork again</figcaption></figure></div>
+<p><code>--fps 25</code> sends more often (up to 30), <code>--as spectrum</code> reads each line as harmonics, and <code>--flip</code> turns over a picture that arrives upside down.</p>
+<h3 id="the-loop-it-plays-what-it-looks-like">The loop: it plays what it looks like</h3>
+<p>ProjectMilkSyphon is a free Mac program from VIDVOX that draws MilkDrop visuals from sound and shares them over Syphon. Put the two together and CITIZEN plays its own visualisation:</p>
+<ol><li>Plug the FM-1 into the Mac. It appears as a sound input called <strong>FM-3000 Citizen</strong>.</li><li>Make that the sound ProjectMilkSyphon listens to.</li><li>Run <code>citizen live syphon</code>.</li><li>Hold a chord. The sound draws the picture, and the picture becomes the sound.</li></ol>
+<h2 id="reading-the-screen">Reading the screen</h2>
+<div class="figs"><figure class="shot"><img src="img/at-rest.png" alt="The screen at rest" loading="lazy"><figcaption>The screen at rest</figcaption></figure></div>
+<ul><li><strong>Top line.</strong> The name of the artwork, how much of the processor is in use, and the knob page.</li><li><strong>The picture.</strong> The white line is the band that is playing.</li><li><strong>The wave.</strong> The shape of the sound at that band. On a curve's page this shows the curve instead.</li><li><strong>TEMPO, SCAN, PAGE.</strong> The three knobs that always do the same thing.</li><li><strong>Four values.</strong> What K1 to K4 do on this page.</li><li><strong>Bottom row.</strong> The switches. A lit one is on.</li></ul>
+<h2 id="the-controls">The controls</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table: The controls (Control, What it does)"><table><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody><tr><td>The 27 keys</td><td>Play notes, up to eight at once. Pressing harder on a held key pushes the scan further down the picture.</td></tr><tr><td>PRESET</td><td>SCAN: which band of the picture plays, top to bottom.</td></tr><tr><td>ALGO</td><td>TEMPO: how fast the curves go, 40 to 240 beats a minute.</td></tr><tr><td>SELECT</td><td>The page for K1 to K4. EDIT steps through them too.</td></tr><tr><td>PLAY</td><td>Starts and stops the curves. Stopped, they stay where they are.</td></tr><tr><td>FX</td><td>LINK: MAC or ALONE. See below.</td></tr><tr><td>SEL</td><td>SCALE: the keys keep to the artwork's scale. A key that is not in it plays the nearest note that is.</td></tr><tr><td>ARP</td><td>RETRIG: the curves start again from the left each time you start a new phrase.</td></tr><tr><td>GLO</td><td>HOLD: keys stay down after you let go. Press a key again to release it.</td></tr><tr><td>ENV</td><td>Where the keys go: SELF (CITIZEN's own sound), OUT (the other machine), or BOTH.</td></tr><tr><td>OCT- and OCT+</td><td>Move the keys down or up an octave, two each way.</td></tr><tr><td>SEQ</td><td>ATTITUDE: the other names for the controls, on or off.</td></tr><tr><td>SAVE</td><td>Keeps the artwork and every setting. Lit when something has changed since the last SAVE.</td></tr><tr><td>HOME</td><td>Held for a second: brings the built-in artwork back.</td></tr></tbody></table></div>
+<div class="figs"><figure class="shot"><img src="img/scan-low.png" alt="The scan near the foot of the picture" loading="lazy"><figcaption>SCAN at 85 %: a different band, a different wave</figcaption></figure></div>
+<h2 id="the-knob-pages">The knob pages</h2>
+<h3 id="sound">SOUND</h3>
+<div class="table" tabindex="0" role="region" aria-label="Table: SOUND (Knob, What it does)"><table><thead><tr><th>Knob</th><th>What it does</th></tr></thead><tbody><tr><td>K1 DETUNE</td><td>Each note is two copies, one to each side. This tunes them apart.</td></tr><tr><td>K2 CUTOFF</td><td>A low-pass filter. At 100 it is out of the way.</td></tr><tr><td>K3 RESONANCE</td><td>A peak at the filter's cutoff.</td></tr><tr><td>K4 LEVEL</td><td>The overall loudness.</td></tr></tbody></table></div>
+<h3 id="play">PLAY</h3>
+<div class="table" tabindex="0" role="region" aria-label="Table: PLAY (Knob, What it does)"><table><thead><tr><th>Knob</th><th>What it does</th></tr></thead><tbody><tr><td>K1 ATTACK</td><td>How quickly a note fades in.</td></tr><tr><td>K2 RELEASE</td><td>How long it takes to fade out.</td></tr><tr><td>K3 CHANNEL</td><td>The MIDI channel for everything CITIZEN sends, 1 to 16.</td></tr><tr><td>K4 KEYS TO</td><td>SELF, OUT or BOTH (the ENV button does the same).</td></tr></tbody></table></div>
+<div class="figs"><figure class="shot"><img src="img/page-play.png" alt="The PLAY page" loading="lazy"><figcaption>The PLAY page</figcaption></figure></div>
+<h3 id="curve-1-to-curve-4">CURVE 1 to CURVE 4</h3>
+<p>One page for each curve. The strip under the picture shows the curve, with a marker where it is now.</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: CURVE 1 to CURVE 4 (Knob, What it does)"><table><thead><tr><th>Knob</th><th>What it does</th></tr></thead><tbody><tr><td>K1 TO</td><td>What the curve moves inside CITIZEN: OFF, SCAN, CUTOFF, PITCH or LEVEL.</td></tr><tr><td>K2 CC OUT</td><td>The MIDI controller number the curve is sent as, 1 to 127, or OFF.</td></tr><tr><td>K3 DEPTH</td><td>How much of it is used.</td></tr><tr><td>K4 LENGTH</td><td>How long one pass takes: 1 or 2 beats, or 1, 2, 4 or 8 bars.</td></tr></tbody></table></div>
+<div class="figs"><figure class="shot"><img src="img/curve-1.png" alt="Curve 1, as drawn in the file" loading="lazy"><figcaption>Curve 1 from the file</figcaption></figure></div>
+<p>As CITIZEN starts, curve 1 moves the SCAN over four bars, and curve 2 goes out as controller 74 over one bar. Controller 74 is the filter on many machines. Check the controller list in your machine's manual and set CC OUT to whatever you want the curve to move.</p>
+<p>If the file had fewer than four curve layers, the others are plain stand-ins (a ramp, a triangle, a sine, steps) and the page says so.</p>
+<div class="figs"><figure class="shot"><img src="img/curve-stand-in.png" alt="A curve the file did not have" loading="lazy"><figcaption>Curve 3 was not in the file: a stand-in</figcaption></figure><figure class="shot"><img src="img/going.png" alt="The curves going" loading="lazy"><figcaption>PLAY pressed: the marker moves along the curve, and the scan line with it</figcaption></figure></div>
+<h2 id="every-page-at-a-glance">Every page at a glance</h2>
+<p>SELECT (or EDIT) steps through six pages. These are all of them, first under the plain names and then with ATTITUDE on. The artwork here is the demo file, which has two curve layers, so curves 3 and 4 are stand-ins.</p>
+<p>SOUND, PLAY, CURVE 1, CURVE 2, CURVE 3, CURVE 4:</p>
+<p>&lt;div class="shots"&gt; &lt;img src="img/p-sound.png" alt="The SOUND page" title="The SOUND page"&gt; &lt;img src="img/p-play.png" alt="The PLAY page" title="The PLAY page"&gt; &lt;img src="img/p-curve1.png" alt="The CURVE 1 page: a curve drawn in the file" title="The CURVE 1 page: a curve drawn in the file"&gt; &lt;img src="img/p-curve2.png" alt="The CURVE 2 page: a curve drawn in the file" title="The CURVE 2 page: a curve drawn in the file"&gt; &lt;img src="img/p-curve3.png" alt="The CURVE 3 page: a stand-in" title="The CURVE 3 page: a stand-in"&gt; &lt;img src="img/p-curve4.png" alt="The CURVE 4 page: a stand-in" title="The CURVE 4 page: a stand-in"&gt; &lt;/div&gt;</p>
+<p>The same six with ATTITUDE on:</p>
+<p>&lt;div class="shots"&gt; &lt;img src="img/a-sound.png" alt="The SOUND page, with ATTITUDE on" title="The SOUND page, with ATTITUDE on"&gt; &lt;img src="img/a-play.png" alt="The PLAY page, with ATTITUDE on" title="The PLAY page, with ATTITUDE on"&gt; &lt;img src="img/a-curve1.png" alt="The CURVE 1 page: a curve drawn in the file, with ATTITUDE on" title="The CURVE 1 page: a curve drawn in the file, with ATTITUDE on"&gt; &lt;img src="img/a-curve2.png" alt="The CURVE 2 page: a curve drawn in the file, with ATTITUDE on" title="The CURVE 2 page: a curve drawn in the file, with ATTITUDE on"&gt; &lt;img src="img/a-curve3.png" alt="The CURVE 3 page: a stand-in, with ATTITUDE on" title="The CURVE 3 page: a stand-in, with ATTITUDE on"&gt; &lt;img src="img/a-curve4.png" alt="The CURVE 4 page: a stand-in, with ATTITUDE on" title="The CURVE 4 page: a stand-in, with ATTITUDE on"&gt; &lt;/div&gt;</p>
+<p>On every page the top row is the same three: TEMPO on ALGO, SCAN on PRESET, and the page's name on SELECT. The bottom row is what K1 to K4 do on that page. The strip above them shows the wave that is playing on the SOUND and PLAY pages, and the page's curve on a curve page.</p>
+<h2 id="the-scale">The scale</h2>
+<div class="figs"><figure class="shot"><img src="img/scale-lock.png" alt="SCALE LOCK ON" loading="lazy"><figcaption>SCALE on</figcaption></figure></div>
+<p><code>citizen send</code> prints the scale it found, for example <code>scale: C C# E G G# B</code>.</p>
+<h2 id="two-ways-to-connect-mac-and-alone">Two ways to connect: MAC and ALONE</h2>
+<p>FX switches between them. It is kept by SAVE.</p>
+<h3 id="mac">MAC</h3>
+<p>The FM-1 is plugged into the Mac. This is how artwork is sent. CITIZEN's notes and controllers arrive on the Mac as a MIDI port called <strong>FM-3000 Citizen</strong>. To pass them straight on to another machine that is also plugged into the Mac:</p>
+<pre tabindex="0" role="region" aria-label="Command: MAC"><code>citizen bridge --to Digitone</code></pre>
+<p>That also sends the other machine's clock back, so the curves follow its tempo and its start and stop. <code>citizen ports</code> lists the names the Mac knows.</p>
+<h3 id="alone">ALONE</h3>
+<p>No computer. One USB cable goes from the FM-1 straight to the other machine, and the FM-1 runs the cable.</p>
+<div class="figs"><figure class="shot"><img src="img/alone-looking.png" alt="Looking for a machine" loading="lazy"><figcaption>ALONE: looking for a machine on the cable</figcaption></figure><figure class="shot"><img src="img/alone-found.png" alt="A machine found" loading="lazy"><figcaption>ALONE: a machine found</figcaption></figure></div>
+<ul><li>CITIZEN's controllers and notes go to that machine.</li><li>The machine's notes play CITIZEN, and its clock leads the curves.</li><li>The artwork is whatever was last saved. To send a new file, go back to MAC.</li><li>The FM-1 gives no power down the cable, so the other machine must have its own power.</li><li>If ALONE was saved and the FM-1 is switched on while plugged into a computer, it stays on MAC for that session, so a computer can always reach it.</li></ul>
+<h2 id="what-has-been-tried-and-what-has-not">What has been tried, and what has not</h2>
+<p>CITIZEN was installed on an FM-1 on 1 December 2026 and tested from the Mac it was plugged into:</p>
+<div class="table" tabindex="0" role="region" aria-label="Table: What has been tried, and what has not (Tried on the FM-1, What happened)"><table><thead><tr><th>Tried on the FM-1</th><th>What happened</th></tr></thead><tbody><tr><td>Sending a Photoshop file, and artwork from an Affinity file</td><td>Arrived whole in 1.1 seconds</td></tr><tr><td>Notes over MIDI, with the FM-1's sound recorded over USB</td><td>In tune (C4 at 260.0 Hz), no clipping</td></tr><tr><td>The modulation wheel</td><td>Moves the scan; the tone changes with it</td></tr><tr><td>Live from a video file</td><td>25 frames a second, every one answered</td></tr><tr><td>A held note through a live run</td><td>The tone follows the video, returns to the artwork's after, no clicks</td></tr><tr><td>Curves out as controllers</td><td>Sent on controller 74 after a MIDI Start</td></tr></tbody></table></div>
+<p>Not yet tried:</p>
+<ul><li>A file saved by Photoshop itself, or a PSD exported from Affinity. The layered test file was written by a program. Brush-drawn curve layers are tested; pen paths are read by code that has not seen a real path.</li><li>ALONE with a real machine. It needs one that is a standard USB MIDI device.</li><li>Live from a real Syphon program. It has been run against a test program that shares a picture over Syphon, not against VDMX or ProjectMilkSyphon. Whether their pictures arrive the right way up is not known (<code>--flip</code>), and the steps for the loop above have not been tried.</li><li>SAVE, and switching off and on again, on the real FM-1.</li></ul>
+</main>
+</div>
+</body>
+</html>
